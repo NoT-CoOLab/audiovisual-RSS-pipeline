@@ -1,4 +1,4 @@
-function create_subject_headmodels(paths, filenames, exceptions, subject_codes, subset)
+function create_subject_headmodels(paths, filenames, defaults, exceptions, subject_codes, subset)
 % CREATE_SUBJECT_HEADMODELS - Compute subject-specific leadfields
 % This uses Fieldtrip's default MRI and BEM structures, in the absence of subject-specific MRI scans.
 % It requires one file per subject containing digitized electrode positions (e.g., Polhemus Fastrack).
@@ -8,7 +8,8 @@ function create_subject_headmodels(paths, filenames, exceptions, subject_codes, 
 %
 % Inputs:
 %   paths (struct): Study-specific paths, including .fieldtrip.headmodel, .data.raw, .data.derivative
-%   filenames (struct): Study-specific filenames, including .digitize, .uni.preproc
+%   filenames (struct): Study-specific filenames, including .digitize, .uni.preproc, .leadfield, .elec_aligned
+%   defaults (struct): Default Fieldtrip variables including .mri, .vol, .lay
 %   exceptions (struct): Study-specific exceptions, including .digitize 
 %   subject_codes (array of str): One string per subject code, for all study subjects
 %   subset (array of str): One string per subject code, for a subset of subjects to analyse
@@ -17,15 +18,6 @@ function create_subject_headmodels(paths, filenames, exceptions, subject_codes, 
 %   ...
 
 %% Prepare default Fieldtrip variables
-
-% Load default fieldtrip variables
-defaults.mri = load(fullfile(paths.fieldtrip.headmodel, 'standard_mri'), 'mri'); % MRI template, in mm
-defaults.vol = load(fullfile(paths.fieldtrip.headmodel, 'standard_bem'), 'vol'); % volume conduction template, in mm
-
-% Biosemi electrode layout
-cfg = [];
-cfg.layout='biosemi128';
-defaults.lay = ft_prepare_layout(cfg, []); 
 
 % Define the fiducial locations marked in the MRI and warp them onto the BEM
 % TODO: Check where these exact coordinates came from
@@ -114,7 +106,6 @@ for s = subjects_to_process
     elec_aligned_fiducials = ft_electroderealign(cfg);
 
     % Plot the aligned MRI fiducials and the digitized electrodes
-    % TODO: Understand why for some subjects, the elec_aligned seems tiny compared to the fiducial positions
     figure;
     ft_plot_mesh(bem_fid.elecpos,'vertexcolor','green', 'vertexmarker','o'); % plot fiducials in green
     ft_plot_mesh(elec_aligned_fiducials.chanpos,'vertexcolor','red','vertexmarker','o') % plot the re-aligned electrodes in red
@@ -123,7 +114,6 @@ for s = subjects_to_process
 
     %% Interactively align the electrodes to the BEM
 
-    % TODO: Understand if this step is necessary, as it adds variability. The next step aligns the electrodes automatically
     cfg           = [];
     cfg.method    = 'interactive';
     cfg.elec      = elec_aligned_fiducials;
@@ -133,7 +123,6 @@ for s = subjects_to_process
 
     %% Project the electrodes to the head surface
 
-    % TODO: Understand if this step is correct, as it seems to remove the individual head shape?
     cfg = [];
     cfg.method           = 'project';
     cfg.elec             = elec_aligned_manual;
@@ -155,7 +144,7 @@ for s = subjects_to_process
     % Convert to cm to match gridpoints
     % TODO: can this step be avoided by scaling the gridpoints to mm, or keeping everything in cm?
     vol_cm = ft_convert_units(defaults.vol.vol,'cm');
-    elec_ft_cm = ft_convert_units(elec_ft,'cm'); 
+    elec_ft = ft_convert_units(elec_ft,'cm'); 
 
     % Define the gridpoints
     % TODO: understand why these exact values
@@ -164,7 +153,7 @@ for s = subjects_to_process
     cfg.grid.ygrid   = -10 : 1 : 7;
     cfg.grid.zgrid   = -6 : 1 : 8;
     cfg.headmodel    = vol_cm;
-    cfg.elec         = elec_ft_cm;
+    cfg.elec         = elec_ft;
     grid_sourcemodel = ft_prepare_sourcemodel(cfg);
 
     % Optional: visualize modeled gridpoints inside the brain
@@ -177,7 +166,7 @@ for s = subjects_to_process
 
     %% Load unimodal preprocessed data
 
-    load([paths_subj.derivative.eeg 'sub-' subj_code filenames.uni.preproc], 'preproc_data');
+    preproc_data = load([paths_subj.derivative.eeg 'sub-' subj_code filenames.uni.preproc], 'preproc_data');
 
     % Exception: remove wrongly digitized electrodes from the preproc_data structure as well
     if ~isempty(exceptions.digitize) && any(strcmp(subj_code, exceptions.digitize(:,1)))
@@ -191,15 +180,14 @@ for s = subjects_to_process
     cfg              = [];
     cfg.grid         = grid_sourcemodel; 
     cfg.vol          = vol_cm;
-    cfg.elec         = elec_ft_cm;
+    cfg.elec         = elec_ft;
     cfg.channel      = preproc_data.label;  % explicit, to lock ordering
-    grid             = ft_prepare_leadfield(cfg, preproc_data); % TODO: rename this variable to 'leadfield'?
+    grid             = ft_prepare_leadfield(cfg, preproc_data); 
 
 
     %% Save subject-specific variables
-    save([paths_subj.derivative.eeg 'sub-' subj_code '_elec_ft_cm'], 'elec_ft_cm')
-    save([paths_subj.derivative.eeg 'sub-' subj_code '_grid'], 'grid')
-    save([paths_subj.derivative.eeg 'sub-' subj_code '_vol'], 'vol_cm') % TODO: confirm that this is the same for all subjects; if so, don't store, but reload from template
+    save([paths_subj.derivative.eeg 'sub-' subj_code filenames.elec_aligned], 'elec_ft') 
+    save([paths_subj.derivative.eeg 'sub-' subj_code filenames.leadfield], 'grid')
 
     fprintf('\n✅ Subj %s processed successfully.\n', subj_code)
 
@@ -209,13 +197,13 @@ for s = subjects_to_process
 
 end
 
-    if ~isempty(subjects_failed)
-        fprintf('\n⚠ WARNING: The code failed for the following subjects:\n')
-        for s = subjects_failed
-            fprintf('\nSubj %s\n', s);
-        end
-    else
-        fprintf('\n✅ All selected subjects processed successfully\n')
+if ~isempty(subjects_failed)
+    fprintf('\n⚠ WARNING: The code failed for the following subjects:\n')
+    for s = subjects_failed
+        fprintf('\nSubj %s\n', s);
     end
+else
+    fprintf('\n✅ All selected subjects processed successfully\n')
+end
 
 end

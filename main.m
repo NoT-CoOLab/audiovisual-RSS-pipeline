@@ -3,7 +3,7 @@
 %
 % Adapt the parameters specific to your study here, including:
 %   - Folder paths
-%   - Stimulation frequencies
+%   - Stimulation frequency
 %   - Subject codes
 %
 % The pipeline includes:
@@ -19,7 +19,7 @@
 clear; close
 
 % Define project-specific paths
-paths.code = '\\analyse7\project0417\code_GitHub\audiovisual-RSS-pipeline\'; % contains this script and all functions called by it
+paths.code = '\\analyse7\Project0417\code_GitHub\audiovisual-RSS-pipeline\'; % contains this script and all functions called by it
 paths.data.raw = '\\analyse7\Project0417\raw\'; % one subfolder per subject, named sub-[subject code]; each with two subfolders, 'beh' and 'eeg'
 paths.data.derivative = '\\analyse7\Project0417\derivative_Laura\'; % one subfolder per subject, named sub-[subject code]; each with two subfolders, 'beh' and 'eeg'
 paths.outputs.all = '\\analyse7\Project0417\outputs_Laura'; % output subfolders will be created in this directory
@@ -36,6 +36,12 @@ addpath(genpath(paths.code));
 paths.fieldtrip.base = setup_fieldtrip;
 paths.fieldtrip.headmodel = fullfile(paths.fieldtrip.base, 'template', 'headmodel\'); % default headmodel, in the absence of subject MRI scans
 
+% Load default Fieldtrip variables
+defaults.mri = load(fullfile(paths.fieldtrip.headmodel, 'standard_mri'), 'mri'); % MRI template, in mm
+defaults.vol = load(fullfile(paths.fieldtrip.headmodel, 'standard_bem'), 'vol'); % volume conduction template, in mm
+cfg = []; cfg.layout='biosemi128'; defaults.lay = ft_prepare_layout(cfg, []); clearvars cfg;
+defaults.atlas = ft_read_atlas('\\analyse7\Project0417\template\ROI_MNI_V4.nii', 'format', 'aal', 'labelfile', '\\analyse7\Project0417\template\ROI_MNI_V4.txt');
+
 % Ensure the main output folders exist
 setup_dir(paths.outputs.all);
 setup_dir(paths.outputs.uni);
@@ -43,14 +49,21 @@ setup_dir(paths.outputs.multi);
 
 % Define filenames used for all subjects
 filenames.digitize = '_elec_pos_trim.pos';
-filenames.uni.preproc = '_unimodal_preprocessed';
+filenames.uni.preproc = '_unimodal_preprocessed'; % this assumes all unimodal conditions are in one EEG file
+filenames.leadfield = '_grid';
+filenames.leadfield_sl = '_grid_sl_finite';
+filenames.elec_aligned = '_elec_ft';
+
+% Define trial codes
+trialcodes.uni.aud = 1;
+trialcodes.uni.vis = 2;
+trialcodes.uni.blk = 3;
 
 % Define subject codes as strings
 subject_codes = string(1:24); % e.g. ["101","102","103"...], or ["con1","con2","exp1"...]
 
-% Define experimental stimulation frequencies 
-% As many as were used in the experiment, e.g. stimulation_freqs.gamma, stimulation_freqs.theta...
-stimulation_freqs.gamma = 40.0; % float
+% Define experimental stimulation frequency
+stim_freq = 40.0; % float
 
 % Mark exceptions (leave the sub-structures empty if no exceptions occurred)
 exceptions.digitize = {}; % subjects for whom any electrodes were wrongly digitized 
@@ -81,13 +94,7 @@ exceptions.conditions.uni.blk = {'13'}; % fieldname = abbreviated condition name
 % Create a headmodel for each subject
 create_subject_headmodels(paths, filenames, exceptions, subject_codes, subset=[]);
 
-% Source-reconstruct unimodal visual data
-...
-
-% Source-reconstruct unimodal auditory data
-...
-
-% Source-reconstruct unimodal blackout data
+% Source-reconstruct unimodal data
 ...
 
 % Get group-level voxels
