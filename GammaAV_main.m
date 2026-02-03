@@ -1,5 +1,6 @@
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % MAIN.M - Main script for the audiovisual RSS pipeline
+% Study: GammaAV
 %
 % Adapt the parameters specific to your study here, including:
 %   - Folder paths
@@ -43,9 +44,9 @@ cfg = []; cfg.layout='biosemi128'; defaults.lay = ft_prepare_layout(cfg, []); cl
 defaults.atlas = ft_read_atlas('\\analyse7\Project0417\template\ROI_MNI_V4.nii', 'format', 'aal', 'labelfile', '\\analyse7\Project0417\template\ROI_MNI_V4.txt');
 
 % Ensure the main output folders exist
-setup_dir(paths.outputs.all);
-setup_dir(paths.outputs.uni);
-setup_dir(paths.outputs.multi);
+setup_dir(paths.outputs.all, false);
+setup_dir(paths.outputs.uni, false);
+setup_dir(paths.outputs.multi, false);
 
 % Define filenames used for all subjects
 filenames.digitize = '_elec_pos_trim.pos';
@@ -92,10 +93,10 @@ exceptions.conditions.uni.blk = {'13'}; % fieldname = abbreviated condition name
 %% Run the source reconstruction pipeline
 
 % Create a headmodel for each subject
-create_subject_headmodels(paths, filenames, exceptions, subject_codes, subset=[]);
+create_subject_headmodels(paths, filenames, defaults, exceptions, subject_codes, []);
 
 % Source-reconstruct unimodal data
-...
+source_reconstruct_unimodal(paths, filenames, defaults, exceptions, trialcodes, stim_freq, subject_codes, [], [])
 
 % Get group-level voxels
 ...

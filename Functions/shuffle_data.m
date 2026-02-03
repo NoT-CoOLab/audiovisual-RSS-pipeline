@@ -1,13 +1,12 @@
 function shuffled_data = shuffle_data(data, foi)
 % SHUFFLE_DATA - Shuffle trial orders and randomly shift data by 0/90/180/270º 
-% Input Arguments:
-% - foi (double) -
-%   Frequency of interest, the same as the frequency of stimulation.
-% - data (struct) -
-%   Time series EEG data.  
-% Output Arguments:
-% - shuffled_data (struct) - 
-%   The trial data in shuffled order and randomly shifted forward by 0/90/180/270º
+% 
+% Inputs:
+%   data (struct): Sensor or source data for multiple trials
+%   foi (double): Frequency of interest, usually the stimulation frequency 
+% 
+% Outputs:
+%   shuffled_data (struct): The trial data in shuffled order, with each trial randomly shifted forward by 0/90/180/270º
 
     trial_rand_order = randperm(numel(data.trial)); % this function refers to a seed or 'shuffle' rng if available
     bin_length = floor(numel(data.trial)./4);

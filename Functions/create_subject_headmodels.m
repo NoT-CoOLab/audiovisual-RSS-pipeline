@@ -12,10 +12,12 @@ function create_subject_headmodels(paths, filenames, defaults, exceptions, subje
 %   defaults (struct): Default Fieldtrip variables including .mri, .vol, .lay
 %   exceptions (struct): Study-specific exceptions, including .digitize 
 %   subject_codes (array of str): One string per subject code, for all study subjects
-%   subset (array of str): One string per subject code, for a subset of subjects to analyse
+%   subset (array of str): One string per subject code, for a subset of subjects to analyse. If empty, defaults to subject_codes
 %
 % Outputs (saved to disk):
-%   ...
+%   elec_ft (struct): Each subject's electrode structure aligned to the headmodel
+%   grid (struct): Each subject's leadfield used for source reconstruction
+
 
 %% Prepare default Fieldtrip variables
 
@@ -80,7 +82,7 @@ for s = subjects_to_process
 
         fprintf('\nEXCEPTION - subj %s: removing %d wrongly digitized electrodes\n', subj_code, numel(electrodes_to_remove));
 
-        for i = numel(electrodes_to_remove)
+        for i = 1:numel(electrodes_to_remove)
             label_bad_electrode = electrodes_to_remove(i); 
             idx_bad_electrode = strcmpi(elec_mm.label, label_bad_electrode);
 
@@ -166,7 +168,7 @@ for s = subjects_to_process
 
     %% Load unimodal preprocessed data
 
-    preproc_data = load([paths_subj.derivative.eeg 'sub-' subj_code filenames.uni.preproc], 'preproc_data');
+    load([paths_subj.derivative.eeg 'sub-' subj_code filenames.uni.preproc], 'preproc_data');
 
     % Exception: remove wrongly digitized electrodes from the preproc_data structure as well
     if ~isempty(exceptions.digitize) && any(strcmp(subj_code, exceptions.digitize(:,1)))

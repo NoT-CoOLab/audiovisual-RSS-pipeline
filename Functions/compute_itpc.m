@@ -1,17 +1,13 @@
 function itpc = compute_itpc(data, foi, avg_time_freq)
-% GET_ITPC - Compute the inter-trial phase coherence (fourier), normalized
-% by the randomized data
-% Input Arguments:
-% - foi (double) -
-%   Frequency of interest, the same as the frequency of stimulation.
-% - source_visg (struct) -
-%   Source-reconstructed time series data for the visual voxel.  
-% - source_rand (struct) -
-%   Output of shuffle_data().  
-% Output Arguments:
-% - output_s_itpc (double) - 
-%   The inter-trial phase coherence averaged across the time and the
-%   frequencies of interest; then normalized by the randomized data.
+% COMPUTE_ITPC - Compute the inter-trial phase coherence (Fourier)
+% 
+% Inputs:
+%   data (struct): Sensor or source data for multiple trials
+%   foi (double): Frequency of interest, usually the stimulation frequency 
+%   avg_time_freq (bool): Decision whether to average across times & frequencies of interest (one value per trial) 
+% 
+% Outputs:
+%   itpc (struct): ITPC values per sensor/source
 
 % Fourier coefficients for the full trial length & freq range
 cfg=[];

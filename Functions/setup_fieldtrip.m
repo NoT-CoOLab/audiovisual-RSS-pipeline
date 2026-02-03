@@ -4,7 +4,7 @@ function ft_dir = setup_fieldtrip()
 % for a folder named like "fieldtrip-202*" (e.g., fieldtrip-20241025).
 % It picks the newest version (alphabetically last) and initializes it.
 %
-% OUTPUTS:
+% Outputs:
 %   ft_dir (ch): the path to the initialized FieldTrip directory
 
     % Detect base directory (Windows vs Linux/Mac)

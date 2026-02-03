@@ -1,17 +1,25 @@
-function [outputArg1,outputArg2] = source_reconstruct_unimodal(paths, filenames, defaults, trialcodes, foi, conditions)
+function source_reconstruct_unimodal(paths, filenames, defaults, exceptions, trialcodes, foi, subject_codes, conditions, subset)
 % SOURCE_RECONSTRUCT_UNIMODAL - Reconstruct unimodal data at the source level
-% This loads data from create_subject_headmodels() and reconstructs EEG data from one unimodal condition (e.g., visual)
-% at the source level. It stores the source-level time series data and peak voxel per subject.
+% This loads data from create_subject_headmodels() and reconstructs EEG data from all specified unimodal conditions (e.g., visual, auditory)
+% at the source level. It stores the source-level time series data and source plots per subject.
 %
 % Inputs:
 %   paths (struct): Study-specific paths, including .fieldtrip.headmodel, .data.raw, .data.derivative
 %   filenames (struct): Study-specific filenames, including .digitize, .uni.preproc
+%   defaults (struct): Default Fieldtrip variables including .vol, .atlas
 %   exceptions (struct): Study-specific exceptions, including .digitize 
+%   trialcodes (struct): Study-specific numeric codes for the unimodal trial conditions, with one fieldname .uni.(cond) per condition
+%   foi (double): The frequency of interest, usually the stimulation frequency
 %   subject_codes (array of str): One string per subject code, for all study subjects
-%   subset (array of str): One string per subject code, for a subset of subjects to analyse
+%   conditions (cell): A cell array containing abbreviated unimodal conditions as characters, if only some conditions are 
+%                      to be processed. If empty, defaults to the fieldnames of trialcodes.uni
+%   subset (array of str): One string per subject code, for a subset of subjects to analyse. If empty, defaults to subject_codes
 %
 % Outputs (saved to disk):
-%   ...
+%   grid_sl (struct): The leadfield grid from create_subject_headmodels() but Laplacian-transformed
+%   (cond)_power_source_norm (struct): Normalized evoked power at source level for a given unimodal condition
+%   (cond)_itpc_source_norm (struct): Normalized ITPC at source level for a given unimodal condition
+
 
 %% Create output directories
 
@@ -22,18 +30,18 @@ if isempty(conditions)
 end
 
 paths.outputs.uni_aud_scd = fullfile(paths.outputs.uni, 'aud', 'SCD');
-create_dir(paths.outputs.uni_aud_scd);
+setup_dir(paths.outputs.uni_aud_scd, true);
 
-for i = conditions
+for i = 1:numel(conditions)
     cond = conditions{i,1}; % condition abbreviation as char
 
     % Whole-brain plots
     paths.outputs.(['uni_' cond '_whole']) = fullfile(paths.outputs.uni, cond, 'whole-brain');
-    create_dir(paths.outputs.(['uni_' cond '_whole']));
+    setup_dir(paths.outputs.(['uni_' cond '_whole']), true);
 
     % Voxel plots
     paths.outputs.(['uni_' cond '_voxels']) = fullfile(paths.outputs.uni, cond, 'peak-voxels');
-    create_dir(paths.outputs.(['uni_' cond '_voxels']));
+    setup_dir(paths.outputs.(['uni_' cond '_voxels']), true);
 end
 
 
@@ -68,9 +76,15 @@ for s = subjects_to_process
 
         %% Loop through selected unimodal conditions
 
-        for i = numel(conditions)
+        for i = 1:numel(conditions)
 
             cond = conditions{i,1}; % condition abbreviation as char
+
+            % Handle exception: no data available for a given subject in a given condition
+            if any(strcmp(cond, fieldnames(exceptions.conditions.uni))) && any(strcmp(subj_code, exceptions.conditions.uni.(cond)(:,1)))
+                fprintf('\nEXCEPTION - subj %s: skipping unimodal %s condition\n', subj_code, cond);
+                continue
+            end
 
             % Select data for the specified condition
             cfg = [];
@@ -106,11 +120,11 @@ for s = subjects_to_process
     
                 % Get raw power and baseline-normalize it
                 power_raw = compute_power(preproc_data_cond, foi, true, false);
-                power_raw_norm = normalize_power([], power_raw, foi, 'baseline');
+                power_raw_norm = normalize_output([], power_raw, foi, 'baseline');
     
                 % Get SCD-transformed power and baseline-normalize it
                 power_scd = compute_power(scd, foi, true, false);
-                power_scd_norm = normalize_power([], power_scd, foi, 'baseline');
+                power_scd_norm = normalize_output([], power_scd, foi, 'baseline');
     
                 % Compute difference between them
                 cfg = [];
@@ -146,8 +160,8 @@ for s = subjects_to_process
                 ft_topoplotTFR(cfg, power_diff);
     
                 % Save the plot and close
-                saveas(f, [paths.outputs.uni_aud_scd '\sub-' subj_code '_aud_raw-scd.jpg']);  
-                close(f);
+%                 saveas(f, [paths.outputs.uni_aud_scd '\sub-' subj_code '_aud_raw-scd.jpg']);  
+%                 close(f);
     
     
                 %%  Select data for the beamformer
@@ -172,7 +186,7 @@ for s = subjects_to_process
             power_source_norm = normalize_output(source_trials, power_source, foi, 'shuffle'); % ep_sound_diff
 
             % Store normalized power estimated at all sources
-            save([paths_subj.derivative.eeg 'sub-' subj_code '_' cond '_power-source-norm'], 'power_source_norm');
+%             save([paths_subj.derivative.eeg 'sub-' subj_code '_' cond '_power-source-norm'], 'power_source_norm');
 
             % NOTE: computing the ITPC takes longer than power; comment this part out if irrelevant to your analyses
             % Compute ITPC at source level (trial-level, avg of time & freq) and normalize it by shuffled data
@@ -180,7 +194,7 @@ for s = subjects_to_process
             itpc_source_norm = normalize_output(source_trials, itpc_source, foi, 'shuffle');
 
             % Store normalized ITPC estimated at all sources
-            save([paths_subj.derivative.eeg 'sub-' subj_code '_' cond '_itpc-source-norm'], 'itpc_source_norm');
+%             save([paths_subj.derivative.eeg 'sub-' subj_code '_' cond '_itpc-source-norm'], 'itpc_source_norm');
 
 
             %% Plots
@@ -244,7 +258,7 @@ for s = subjects_to_process
 
                 %% Plot
                 sources_to_plot = fieldnames(data_to_plot);
-                for j = numel(sources_to_plot)
+                for j = 1:numel(sources_to_plot)
 
                     name = sources_to_plot{j,1};
                     plot_peak_voxel(data_to_plot.(name), defaults); % helper function: plot dominant voxel

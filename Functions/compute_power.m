@@ -1,6 +1,14 @@
-function evoked_power = compute_power(data, foi, avg_trials, avg_time_freq)
-%UNTITLED2 Summary of this function goes here
-%   Detailed explanation goes here
+function power = compute_power(data, foi, avg_trials, avg_time_freq)
+% COMPUTE_POWER - Compute the evoked power (wavelets / multitaper)
+% 
+% Inputs:
+%   data (struct): Sensor or source data for multiple trials
+%   foi (double): Frequency of interest, usually the stimulation frequency 
+%   avg_trials (bool): Decision whether to return one value averaged across trials (evoked power) or one per trial
+%   avg_time_freq (bool): Decision whether to average across times & frequencies of interest (one value per trial or average) 
+% 
+% Outputs:
+%   power (struct): Power values per sensor/source
 
 
 %% Compute evoked power for the broader frequency and time range
@@ -36,7 +44,7 @@ else % for gamma: multitaper
     cfg.precison = 'single'; % save memory
 end
 
-evoked_power = ft_freqanalysis(cfg, data);
+power = ft_freqanalysis(cfg, data);
 
 
 %% Get a single value across time and frequency if desired
@@ -51,7 +59,7 @@ if avg_time_freq==true
     if avg_trials==false
         cfg.keeptrials = 'yes';
     end
-    evoked_power = ft_selectdata(cfg,evoked_power);
+    power = ft_selectdata(cfg,power);
 end
 
 end

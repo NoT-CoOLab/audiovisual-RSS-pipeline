@@ -1,6 +1,14 @@
 function source_trials = beamformer(sensor_data, elec, grid, vol)
-%UNTITLED5 Summary of this function goes here
-%   Detailed explanation goes here
+% BEAMFORMER - Applies an LCMV beamformer to sensor-level data and returns source-level data
+%
+% Inputs:
+%   sensor_data (struct): Fieldtrip data structure
+%   elec (struct): Fieldtrip electrode structure; output of create_subject_headmodels()
+%   grid (struct): Subject leadfield; output of create_subject_headmodels()
+%   vol (struct): Fieldtrip default BEM model
+%
+% Outputs:
+%   source_trials (struct): Time-series data for each trial and source
 
 
 % Unify units for beamforming, just to be sure
@@ -43,7 +51,7 @@ end
 source_trials.label = label;
 
 % For every trial, using the LCMV filters, get one estimated time series per gridpoint in the brain (sources)
-for j = 1 : numel(sensor_data.trial)  
+for j = 1:numel(sensor_data.trial)  
     source_trials.trial{j} = single(filters_lcmv * sensor_data.trial{j}); 
 end
 

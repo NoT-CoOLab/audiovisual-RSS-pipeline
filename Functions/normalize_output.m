@@ -1,6 +1,14 @@
 function output_norm = normalize_output(data_trials, power_or_itpc, foi, normalize)
-%UNTITLED4 Summary of this function goes here
-%   Detailed explanation goes here
+% NORMALIZE_OUTPUT - Normalize ITPC or power values for better comparison across subjects
+%
+% Inputs:
+%   data_trials (struct): Fieldtrip data structure with data for multiple trials
+%   power_or_itpc (struct): Output of either compute_power() or compute_itpc()
+%   foi (double): Frequency of interest, usually the stimulation frequency 
+%   normalize (ch): Either 'baseline' for baseline normalization or 'shuffle' for a permuted randomized normalization
+%
+% Outputs:
+%   output_norm (struct): Same structure as power_or_itpc but with normalized itpc or power values
 
 % Check if the input is a power or ITPC struct
 if isfield(power_or_itpc, 'powspctrm')
@@ -40,7 +48,7 @@ if strcmp(normalize, 'shuffle')
 
     % Define randomisation method
     seed = 0; % this ensures replicability; the choice of seed should not matter given enough permutations
-    n_permutations = 1000;
+    n_permutations = 10; % TODO: update this value after systematic testing
     rng(seed);
     output_permutations = NaN(length(power_or_itpc.label), n_permutations);
 
