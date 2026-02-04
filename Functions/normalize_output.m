@@ -10,15 +10,6 @@ function output_norm = normalize_output(data_trials, power_or_itpc, foi, normali
 % Outputs:
 %   output_norm (struct): Same structure as power_or_itpc but with normalized itpc or power values
 
-% Check if the input is a power or ITPC struct
-if isfield(power_or_itpc, 'powspctrm')
-    output_type = 'powspctrm';
-    output_true = power_or_itpc.powspctrm; % for shuffle normalization
-elseif isfield(power_or_itpc, 'itpc')
-    output_type = 'itpc';
-    output_true = power_or_itpc.itpc; % for shuffle normalization
-end
-
     
 %% Option 1: normalize by shuffled data
 % This is the only valid option for data averaged across timepoints (one value per trial)
@@ -27,6 +18,9 @@ if strcmp(normalize, 'shuffle')
 
 
     %% Configure parameters
+
+    % Check if the input is a power or ITPC struct
+    output_type = check_if_power_or_itpc(power_or_itpc);
 
     % Check if output was computed at trial or ERP level 
     if isfield(power_or_itpc, 'trialinfo') && (length(power_or_itpc.trialinfo) >1) % trial level
@@ -66,6 +60,7 @@ if strcmp(normalize, 'shuffle')
         end
     
         % Normalize true output by shuffled output and store
+        output_true = power_or_itpc.(output_type);
         output_permutations(:,i) =  (output_true - output_shuffled_i) ./ output_shuffled_i;
     end
 

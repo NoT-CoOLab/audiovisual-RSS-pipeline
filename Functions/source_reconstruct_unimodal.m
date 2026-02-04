@@ -113,7 +113,7 @@ for s = subjects_to_process
                 scd = rmfield(scd, 'elec'); % will be set in beamformer()
 
                 % Save
-%                 save([paths_subj.derivative.eeg 'sub-' subj_code filenames.leadfield_sl], 'grid_sl');
+                save([paths_subj.derivative.eeg 'sub-' subj_code filenames.leadfield_sl], 'grid_sl');
     
     
                 %% Plot raw vs CSD
@@ -160,8 +160,8 @@ for s = subjects_to_process
                 ft_topoplotTFR(cfg, power_diff);
     
                 % Save the plot and close
-%                 saveas(f, [paths.outputs.uni_aud_scd '\sub-' subj_code '_aud_raw-scd.jpg']);  
-%                 close(f);
+                saveas(f, [paths.outputs.uni_aud_scd '\sub-' subj_code '_aud_raw-scd.jpg']);  
+                close(f);
     
     
                 %%  Select data for the beamformer
@@ -186,7 +186,7 @@ for s = subjects_to_process
             power_source_norm = normalize_output(source_trials, power_source, foi, 'shuffle'); % ep_sound_diff
 
             % Store normalized power estimated at all sources
-%             save([paths_subj.derivative.eeg 'sub-' subj_code '_' cond '_power-source-norm'], 'power_source_norm');
+            save([paths_subj.derivative.eeg 'sub-' subj_code '_' cond filenames.uni.source_power], 'power_source_norm');
 
             % NOTE: computing the ITPC takes longer than power; comment this part out if irrelevant to your analyses
             % Compute ITPC at source level (trial-level, avg of time & freq) and normalize it by shuffled data
@@ -194,7 +194,7 @@ for s = subjects_to_process
             itpc_source_norm = normalize_output(source_trials, itpc_source, foi, 'shuffle');
 
             % Store normalized ITPC estimated at all sources
-%             save([paths_subj.derivative.eeg 'sub-' subj_code '_' cond '_itpc-source-norm'], 'itpc_source_norm');
+            save([paths_subj.derivative.eeg 'sub-' subj_code '_' cond filenames.uni.source_itpc], 'itpc_source_norm');
 
 
             %% Plots
@@ -204,33 +204,12 @@ for s = subjects_to_process
                 %% Plot 1: whole brain
 
                 % Prepare data for plots
-                source_plt            = [];
-                source_plt.pos            = grid.pos;
-                if isfield(grid,'dim'), source_plt.dim = grid.dim; end
-                source_plt.inside         = grid.inside;
-                powspctrm                   = nan(size(grid.pos,1),1,'single');
-                powspctrm(grid.inside)   = single(power_source_norm.powspctrm(:));
-                source_plt.powspctrm            = powspctrm;
-                source_plt.coordsys       = 'mni';   
-                source_plt.cfg            = [];
-
-                % Interpolate source data to MRI
-                cfg = [];
-                cfg.parameter = 'powspctrm';
-                source_plt_mri  = ft_sourceinterpolate(cfg, source_plt , defaults.mri.mri);
+                [data_for_voxel_plot, data_for_mri_plot] = prepare_source_plots(power_source_norm, defaults, grid);
 
                 % Plot
-                cfg = [];
-                cfg.method       = 'ortho';
-                cfg.funparameter = 'powspctrm';
-                cfg.atlas = defaults.atlas;
-                cfg.atlas.coordsys = 'mni';
-
-                ft_sourceplot(cfg, source_plt_mri);
-
-                % Save the plot and close
-%                 saveas(gcf, [paths.outputs.(['uni_' cond '_whole']) '\sub-' subj_code '_' cond '_whole-brain.jpg']);  
-%                 close(gcf);
+                plot_peak_voxel(data_for_mri_plot, defaults);
+                saveas(gcf, [paths.outputs.(['uni_' cond '_whole']) '\sub-' subj_code '_' cond '_whole-brain.jpg']);  
+                close(gcf);
 
 
                 %% Plot 2: peak voxel(s)
@@ -238,22 +217,23 @@ for s = subjects_to_process
                 % Auditory only: split hemispheres
                 if strcmp(cond, 'aud')
                     % left hemisphere only (x <= 0)
-                    source_left = source_plt;
+                    source_left = data_for_voxel_plot;
                     source_left.powspctrm = nan(size(grid.pos,1),1,'single');
                     source_left.powspctrm(grid.inside & grid.pos(:,1)<=0) = ...
                         power_source_norm.powspctrm(grid.pos(grid.inside,1)<=0);
                 
                     % right hemisphere only (x >= 0)
-                    source_right = source_plt;
+                    source_right = data_for_voxel_plot;
                     source_right.powspctrm = nan(size(grid.pos,1),1,'single');
                     source_right.powspctrm(grid.inside & grid.pos(:,1)>=0) = ...
                         power_source_norm.powspctrm(grid.pos(grid.inside,1)>=0);
 
                     data_to_plot.aud_left = source_left;
                     data_to_plot.aud_right = source_right;
+                    
                 % All other conditions - just one plot
                 else
-                    data_to_plot.(cond) = source_plt;
+                    data_to_plot.(cond) = data_for_voxel_plot;
                 end
 
                 %% Plot
@@ -261,11 +241,11 @@ for s = subjects_to_process
                 for j = 1:numel(sources_to_plot)
 
                     name = sources_to_plot{j,1};
-                    plot_peak_voxel(data_to_plot.(name), defaults); % helper function: plot dominant voxel
+                    plot_peak_voxel(data_to_plot.(name), defaults); % plot dominant voxel for this subject and condition
 
                     % Save the plot and close
-%                     saveas(gcf, [paths.outputs.(['uni_' cond '_voxels']) '\sub-' subj_code '_' name '_peak-voxel.jpg']);   
-%                     close(gcf);
+                    saveas(gcf, [paths.outputs.(['uni_' cond '_voxels']) '\sub-' subj_code '_' name '_peak-voxel.jpg']);   
+                    close(gcf);
                 end
             end
         end
@@ -288,18 +268,3 @@ end
 
 
 % ------------- helper function ------------- %
-function plot_peak_voxel(source_data, defaults)
-
-cfg = [];
-cfg.method        = 'ortho';
-cfg.funparameter  = 'powspctrm';
-cfg.funcolorlim   = 'maxabs';
-cfg.funcolormap   = 'cool';
-cfg.maskparameter = 'powspctrm';
-cfg.opacitylim    = 'zeromax';
-cfg.atlas = defaults.atlas;
-cfg.atlas.coordsys = 'mni';
-
-ft_sourceplot(cfg, source_data);
-
-end

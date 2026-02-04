@@ -49,11 +49,13 @@ setup_dir(paths.outputs.uni, false);
 setup_dir(paths.outputs.multi, false);
 
 % Define filenames used for all subjects
-filenames.digitize = '_elec_pos_trim.pos';
+filenames.digitize = '_elec_pos_trim.pos'; % obtained from Polhemus
 filenames.uni.preproc = '_unimodal_preprocessed'; % this assumes all unimodal conditions are in one EEG file
-filenames.leadfield = '_grid';
-filenames.leadfield_sl = '_grid_sl_finite';
-filenames.elec_aligned = '_elec_ft';
+filenames.uni.source_power = '_power-source-norm'; % output of source_reconstruct_unimodal(), one per unimodal condition
+filenames.uni.source_itpc = '_itpc-source-norm'; % output of source_reconstruct_unimodal(), one per unimodal condition
+filenames.leadfield = '_grid'; % output of create_subject_headmodels()
+filenames.leadfield_sl = '_grid_sl_finite'; % output of source_reconstruct_unimodal()
+filenames.elec_aligned = '_elec_ft'; % output of create_subject_headmodels()
 
 % Define trial codes
 trialcodes.uni.aud = 1;
