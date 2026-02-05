@@ -75,7 +75,7 @@ exceptions.digitize = {'3' {'D32'}}; % a cell with column 1 = subject codes as c
 exceptions.conditions = {}; % subjects who lack data in a certain condition
 exceptions.conditions.uni.vis = {'13'}; % fieldname = abbreviated condition name; value = a cell of chars
 exceptions.conditions.uni.blk = {'13'}; % fieldname = abbreviated condition name; value = a cell of chars
-
+exceptions.conditions.uni.aud = {};
 
 %% Clean the data
 
@@ -101,7 +101,7 @@ create_subject_headmodels(paths, filenames, defaults, exceptions, subject_codes,
 source_reconstruct_unimodal(paths, filenames, defaults, exceptions, trialcodes, stim_freq, subject_codes, [], [])
 
 % Get group-level voxels
-...
+group_voxel_table = extract_unimodal_group_peak_voxels(paths, filenames, defaults, exceptions, subject_codes);
 
 % Source-reconstruct multimodal data and apply sign flipping
 ...
