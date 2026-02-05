@@ -53,6 +53,7 @@ filenames.digitize = '_elec_pos_trim.pos'; % obtained from Polhemus
 filenames.uni.preproc = '_unimodal_preprocessed'; % this assumes all unimodal conditions are in one EEG file
 filenames.uni.source_power = '_power-source-norm'; % output of source_reconstruct_unimodal(), one per unimodal condition
 filenames.uni.source_itpc = '_itpc-source-norm'; % output of source_reconstruct_unimodal(), one per unimodal condition
+filenames.multi.preproc = '_multimodal-encoding_preprocessed'; % this assumes a file with only encoding data, not encoding + recall
 filenames.leadfield = '_grid'; % output of create_subject_headmodels()
 filenames.leadfield_sl = '_grid_sl_finite'; % output of source_reconstruct_unimodal()
 filenames.elec_aligned = '_elec_ft'; % output of create_subject_headmodels()

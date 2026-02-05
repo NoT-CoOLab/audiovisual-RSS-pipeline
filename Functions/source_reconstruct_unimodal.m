@@ -7,7 +7,7 @@ function source_reconstruct_unimodal(paths, filenames, defaults, exceptions, tri
 %   paths (struct): Study-specific paths, including .fieldtrip.headmodel, .data.raw, .data.derivative
 %   filenames (struct): Study-specific filenames, including .digitize, .uni.preproc
 %   defaults (struct): Default Fieldtrip variables including .vol, .atlas
-%   exceptions (struct): Study-specific exceptions, including .digitize 
+%   exceptions (struct): Study-specific exceptions, including .digitize, .conditions
 %   trialcodes (struct): Study-specific numeric codes for the unimodal trial conditions, with one fieldname .uni.(cond) per condition
 %   foi (double): The frequency of interest, usually the stimulation frequency
 %   subject_codes (array of str): One string per subject code, for all study subjects
@@ -21,31 +21,33 @@ function source_reconstruct_unimodal(paths, filenames, defaults, exceptions, tri
 %   (cond)_itpc_source_norm (struct): Normalized ITPC at source level for a given unimodal condition
 
 
-%% Create output directories
+%% Create output directories for subject-level plots
+
+% Auditory
+paths.outputs.uni_aud_scd = fullfile(paths.outputs.uni, 'aud', 'SCD');
+setup_dir(paths.outputs.uni_aud_scd, true); % 'true' -> new folder for today's date
+
+paths.outputs.uni_aud_whole = fullfile(paths.outputs.uni, 'aud', 'whole-brain');
+setup_dir(paths.outputs.uni_aud_whole, true);
+
+paths.outputs.uni_aud_voxels = fullfile(paths.outputs.uni, 'aud', 'peak-voxels');
+setup_dir(paths.outputs.uni_aud_voxels, true);
+
+% Visual
+paths.outputs.uni_vis_whole = fullfile(paths.outputs.uni, 'vis', 'whole-brain');
+setup_dir(paths.outputs.uni_vis_whole, true);
+
+paths.outputs.uni_vis_voxels = fullfile(paths.outputs.uni, 'vis', 'peak-voxels');
+setup_dir(paths.outputs.uni_vis_voxels, true);
+
+
+%% Process selected subjects & conditions
 
 % If no conditions were preselected, source-reconstruct all available unimodal conditions
 % This saves time (as opposed to rerunning this entire function separately for all conditions), as loading the preproc_data is what takes longest
 if isempty(conditions)
     conditions = fieldnames(trialcodes.uni);
 end
-
-paths.outputs.uni_aud_scd = fullfile(paths.outputs.uni, 'aud', 'SCD');
-setup_dir(paths.outputs.uni_aud_scd, true);
-
-for i = 1:numel(conditions)
-    cond = conditions{i,1}; % condition abbreviation as char
-
-    % Whole-brain plots
-    paths.outputs.(['uni_' cond '_whole']) = fullfile(paths.outputs.uni, cond, 'whole-brain');
-    setup_dir(paths.outputs.(['uni_' cond '_whole']), true);
-
-    % Voxel plots
-    paths.outputs.(['uni_' cond '_voxels']) = fullfile(paths.outputs.uni, cond, 'peak-voxels');
-    setup_dir(paths.outputs.(['uni_' cond '_voxels']), true);
-end
-
-
-%% Process selected subjects & conditions
 
 % Select a subset of subjects if specified
 if isempty(subset)
@@ -57,6 +59,12 @@ end
 % To catch any errors
 subjects_failed = [];
 
+% Load default vol structure
+load(fullfile(paths.fieldtrip.headmodel, 'standard_bem'), 'vol'); % TODO: revert to individual vol if not the same for all subjects
+
+
+%% Loop through subjects
+
 for s = subjects_to_process
 
     try
@@ -65,13 +73,14 @@ for s = subjects_to_process
 
         % Subject-specific input paths
         subj_code = char(s); % Get subject code as a char for compatibility with filenames
-        paths_subj.raw.eeg = fullfile(paths.data.raw, ['sub-' subj_code], 'eeg\');
         paths_subj.derivative.eeg = fullfile(paths.data.derivative, ['sub-' subj_code], 'eeg\');
 
         load([paths_subj.derivative.eeg 'sub-' subj_code filenames.elec_aligned], 'elec_ft');
         load([paths_subj.derivative.eeg 'sub-' subj_code filenames.leadfield], 'grid');
-        load(fullfile(paths.fieldtrip.headmodel, 'standard_bem'), 'vol'); % TODO: revert to individual vol if not the same for all subjects
         load([paths_subj.derivative.eeg 'sub-' subj_code filenames.uni.preproc], 'preproc_data');
+
+        % Exception: remove wrongly digitized electrodes from the data structure, if any
+        preproc_data = handle_exception_digitize(exceptions, subj_code, preproc_data);
 
 
         %% Loop through selected unimodal conditions
@@ -265,6 +274,3 @@ else
 end
 
 end
-
-
-% ------------- helper function ------------- %

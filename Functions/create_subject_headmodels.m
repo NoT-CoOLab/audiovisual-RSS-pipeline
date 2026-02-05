@@ -70,32 +70,8 @@ for s = subjects_to_process
     elec_mm.label(1:128,1) = defaults.lay.label(1:128);
     elec_mm.label{129} = 'Nasion'; % compatibility
 
-
-    %% Exception: remove wrongly digitized electrodes from the elec structure
-
-    % If any were flagged at all / for this subject
-    if ~isempty(exceptions.digitize) && any(strcmp(subj_code, exceptions.digitize(:,1)))
-
-        idx_except_subj = cellfun(@(x)isequal(x,subj_code), exceptions.digitize(:,1)); % row index of the cell for this subject
-        electrodes_to_remove = exceptions.digitize(idx_except_subj,2); 
-        electrodes_to_remove = electrodes_to_remove{1,1}; % extract cell
-
-        fprintf('\nEXCEPTION - subj %s: removing %d wrongly digitized electrodes\n', subj_code, numel(electrodes_to_remove));
-
-        for i = 1:numel(electrodes_to_remove)
-            label_bad_electrode = electrodes_to_remove(i); 
-            idx_bad_electrode = strcmpi(elec_mm.label, label_bad_electrode);
-
-            if any(idx_bad_electrode)
-                elec_mm.label(idx_bad_electrode)    = [];
-                elec_mm.chanpos(idx_bad_electrode,:)= [];
-                if isfield(elec,'elecpos') && ~isempty(elec_mm.elecpos)
-                    elec_mm.elecpos(idx_bad_electrode,:) = [];
-                end
-            end
-        end
-
-    end
+    % Exception: remove wrongly digitized electrodes from the elec structure, if any
+    elec_mm = handle_exception_digitize(exceptions, subj_code, elec_mm);
 
 
     %% Align electrode structure to the BEM
