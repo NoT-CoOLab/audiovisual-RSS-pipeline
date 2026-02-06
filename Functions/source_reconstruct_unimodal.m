@@ -4,7 +4,7 @@ function source_reconstruct_unimodal(paths, filenames, defaults, exceptions, tri
 % at the source level. It stores the source-level time series data and source plots per subject.
 %
 % Inputs:
-%   paths (struct): Study-specific paths, including .fieldtrip.headmodel, .data.raw, .data.derivative
+%   paths (struct): Study-specific paths, including .fieldtrip.headmodel, .data.derivative
 %   filenames (struct): Study-specific filenames, including .digitize, .uni.preproc
 %   defaults (struct): Default Fieldtrip variables including .vol, .atlas
 %   exceptions (struct): Study-specific exceptions, including .digitize, .conditions
@@ -24,21 +24,13 @@ function source_reconstruct_unimodal(paths, filenames, defaults, exceptions, tri
 %% Create output directories for subject-level plots
 
 % Auditory
-paths.outputs.uni_aud_scd = fullfile(paths.outputs.uni, 'aud', 'SCD');
-setup_dir(paths.outputs.uni_aud_scd, true); % 'true' -> new folder for today's date
-
-paths.outputs.uni_aud_whole = fullfile(paths.outputs.uni, 'aud', 'whole-brain');
-setup_dir(paths.outputs.uni_aud_whole, true);
-
-paths.outputs.uni_aud_voxels = fullfile(paths.outputs.uni, 'aud', 'peak-voxels');
-setup_dir(paths.outputs.uni_aud_voxels, true);
+paths.outputs.uni_aud_scd = setup_dir(fullfile(paths.outputs.uni, 'aud', 'SCD'), true); % 'true' -> new folder for today's date
+paths.outputs.uni_aud_whole = setup_dir(fullfile(paths.outputs.uni, 'aud', 'whole-brain'), true);
+paths.outputs.uni_aud_voxels = setup_dir(fullfile(paths.outputs.uni, 'aud', 'peak-voxels'), true);
 
 % Visual
-paths.outputs.uni_vis_whole = fullfile(paths.outputs.uni, 'vis', 'whole-brain');
-setup_dir(paths.outputs.uni_vis_whole, true);
-
-paths.outputs.uni_vis_voxels = fullfile(paths.outputs.uni, 'vis', 'peak-voxels');
-setup_dir(paths.outputs.uni_vis_voxels, true);
+paths.outputs.uni_vis_whole = setup_dir(fullfile(paths.outputs.uni, 'vis', 'whole-brain'), true);
+paths.outputs.uni_vis_voxels = setup_dir(fullfile(paths.outputs.uni, 'vis', 'peak-voxels'), true);
 
 
 %% Process selected subjects & conditions
@@ -58,9 +50,6 @@ end
 
 % To catch any errors
 subjects_failed = [];
-
-% Load default vol structure
-load(fullfile(paths.fieldtrip.headmodel, 'standard_bem'), 'vol'); % TODO: revert to individual vol if not the same for all subjects
 
 
 %% Loop through subjects
@@ -188,7 +177,9 @@ for s = subjects_to_process
             %% Beamformer -> power & ITPC
     
             % Estimate time series at source level using a beamformer
-            source_trials = beamformer(data_for_lcmv, elec, grid, vol);
+            % Using default vol structure -> it's the same for all subjects, as it accompanies the default MRI;
+            % It's in mm, which is already the unit used in the beamformer
+            [source_trials, ~] = beamformer(data_for_lcmv, [], elec, grid, defaults.vol.vol, []);
 
             % Compute power at source level (trial-level, avg of time & freq) and normalize it by shuffled data
             power_source = compute_power(source_trials, foi, true, true);

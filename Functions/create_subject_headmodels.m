@@ -9,7 +9,7 @@ function create_subject_headmodels(paths, filenames, defaults, exceptions, subje
 % Inputs:
 %   paths (struct): Study-specific paths, including .fieldtrip.headmodel, .data.raw, .data.derivative
 %   filenames (struct): Study-specific filenames, including .digitize, .uni.preproc, .leadfield, .elec_aligned
-%   defaults (struct): Default Fieldtrip variables including .mri, .vol, .lay
+%   defaults (struct): Default Fieldtrip variables including .mri, .vol, .lay, .grid
 %   exceptions (struct): Study-specific exceptions, including .digitize 
 %   subject_codes (array of str): One string per subject code, for all study subjects
 %   subset (array of str): One string per subject code, for a subset of subjects to analyse. If empty, defaults to subject_codes
@@ -22,11 +22,12 @@ function create_subject_headmodels(paths, filenames, defaults, exceptions, subje
 %% Prepare default Fieldtrip variables
 
 % Define the fiducial locations marked in the MRI and warp them onto the BEM
-% TODO: Check where these exact coordinates came from
-% TODO: Confirm if they are the most appropriate
+% ft_sourceplot([], defaults.mri.mri) % use this to check the positions yourself (click on the fiducial points)
+% As long as these values are used consistently, it's fine, because we're realigning the electrodes interactively based on the
+% fiducials anyway. This is just a first approximation. I (LH) did not find standard Fieldtrip values for this  
 vox.nas   = [92 210 35];     % approximate nasion position, Same result by Viktor
-vox.lpa   = [9 112 26];      % approximate lpa position, Viktor: [7 104 16], Laura: [9 112 26]
-vox.rpa   = [175 112 26];    % approximate rpa position, Viktor: [174 104 16], Laura: [175 112 26]
+vox.lpa   = [9 112 26];      % approximate lpa position, Viktor: [7 104 16]
+vox.rpa   = [175 112 26];    % approximate rpa position, Viktor: [174 104 16]
 vox.trans = defaults.mri.mri.transform;   % mri transformation matrix
 
 % Warp fiducial locations onto the Boundary Element Model (BEM)
@@ -120,23 +121,24 @@ for s = subjects_to_process
     %% Prepare the subject-specific grid used for source reconstruction
 
     % Convert to cm to match gridpoints
-    % TODO: can this step be avoided by scaling the gridpoints to mm, or keeping everything in cm?
+    % TODO (@Danying): Can we do this in mm, or is there a reason to use cm? 
+    % The default mri, default vol, and beamformer use mm. It would be nicer to have all in one unit.
+    % The implementation is easy; the question is whether that breaks anything down the line, as the leadfields' unit also changes
     vol_cm = ft_convert_units(defaults.vol.vol,'cm');
     elec_ft = ft_convert_units(elec_ft,'cm'); 
 
     % Define the gridpoints
-    % TODO: understand why these exact values
     cfg              = [];
-    cfg.grid.xgrid   = -7 : 1 : 7;
-    cfg.grid.ygrid   = -10 : 1 : 7;
-    cfg.grid.zgrid   = -6 : 1 : 8;
+    cfg.grid.xgrid   = defaults.grid.grid.xgrid; % -7 : 1 : 7;
+    cfg.grid.ygrid   = defaults.grid.grid.ygrid; % -10 : 1 : 7;
+    cfg.grid.zgrid   = defaults.grid.grid.zgrid; % -6 : 1 : 8;
     cfg.headmodel    = vol_cm;
     cfg.elec         = elec_ft;
     grid_sourcemodel = ft_prepare_sourcemodel(cfg);
 
     % Optional: visualize modeled gridpoints inside the brain
 %     figure;
-%     ft_plot_mesh(grid.pos(grid_sourcemodel.inside,:))
+%     ft_plot_mesh(grid_sourcemodel.pos(grid_sourcemodel.inside,:))
 %     ft_plot_mesh(vol_cm.bnd(1), 'facecolor',[0.2 0.2 0.2], 'facealpha', 0.3, 'edgecolor', [1 1 1], 'edgealpha', 0.05);
 %     ft_plot_mesh(vol_cm.bnd(2),'edgecolor','none','facealpha',0.4);
 %     ft_plot_mesh(vol_cm.bnd(3),'edgecolor','none','facecolor',[0.4 0.6 0.4],'facealpha',0.6);

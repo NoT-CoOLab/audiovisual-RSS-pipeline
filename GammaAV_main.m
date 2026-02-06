@@ -8,7 +8,7 @@
 %   - Subject codes
 %
 % The pipeline includes:
-%   - Semi-automatic cleaning of EEG data
+%   - Semi-automatic cleaning of EEG data (to be added here)
 %   - Source reconstruction of unimodal data and extraction of peak activity voxels
 %   - Source reconstruction of multimodal data and sign flipping
 %   - Backsorting trials based on their true phases (Δ audio-visual)
@@ -39,14 +39,15 @@ paths.fieldtrip.headmodel = fullfile(paths.fieldtrip.base, 'template', 'headmode
 
 % Load default Fieldtrip variables
 defaults.mri = load(fullfile(paths.fieldtrip.headmodel, 'standard_mri'), 'mri'); % MRI template, in mm
-defaults.vol = load(fullfile(paths.fieldtrip.headmodel, 'standard_bem'), 'vol'); % volume conduction template, in mm
+defaults.vol = load(fullfile(paths.fieldtrip.headmodel, 'standard_bem'), 'vol'); % boundary element model, in mm
+defaults.grid = load("\\analyse7\Project0417\template\grid.mat");
 cfg = []; cfg.layout='biosemi128'; defaults.lay = ft_prepare_layout(cfg, []); clearvars cfg;
 defaults.atlas = ft_read_atlas('\\analyse7\Project0417\template\ROI_MNI_V4.nii', 'format', 'aal', 'labelfile', '\\analyse7\Project0417\template\ROI_MNI_V4.txt');
 
 % Ensure the main output folders exist
-setup_dir(paths.outputs.all, false);
-setup_dir(paths.outputs.uni, false);
-setup_dir(paths.outputs.multi, false);
+[~] = setup_dir(paths.outputs.all, false);
+[~] = setup_dir(paths.outputs.uni, false);
+[~] = setup_dir(paths.outputs.multi, false);
 
 % Define filenames used for all subjects
 filenames.digitize = '_elec_pos_trim.pos'; % obtained from Polhemus
@@ -54,16 +55,17 @@ filenames.uni.preproc = '_unimodal_preprocessed'; % this assumes all unimodal co
 filenames.uni.source_power = '_power-source-norm'; % output of source_reconstruct_unimodal(), one per unimodal condition
 filenames.uni.source_itpc = '_itpc-source-norm'; % output of source_reconstruct_unimodal(), one per unimodal condition
 filenames.multi.preproc = '_multimodal-encoding_preprocessed'; % this assumes a file with only encoding data, not encoding + recall
+filenames.multi.source_ROIs = '_multimodal_sources-flipped'; % this contains time-series data for each source-level ROI (vis, aud left, aud right)
+filenames.elec_aligned = '_elec_ft'; % output of create_subject_headmodels()
 filenames.leadfield = '_grid'; % output of create_subject_headmodels()
 filenames.leadfield_sl = '_grid_sl_finite'; % output of source_reconstruct_unimodal()
-filenames.elec_aligned = '_elec_ft'; % output of create_subject_headmodels()
 
-% Define trial codes
+% Define trial codes matching those in the data structure field 'trialinfo'
 trialcodes.uni.aud = 1;
 trialcodes.uni.vis = 2;
 trialcodes.uni.blk = 3;
 
-% Define subject codes as strings
+% Define subject codes as strings (not char, else they merge into one string)
 subject_codes = string(1:24); % e.g. ["101","102","103"...], or ["con1","con2","exp1"...]
 
 % Define experimental stimulation frequency
@@ -78,20 +80,6 @@ exceptions.conditions.uni.vis = {'13'}; % fieldname = abbreviated condition name
 exceptions.conditions.uni.blk = {'13'}; % fieldname = abbreviated condition name; value = a cell of chars
 exceptions.conditions.uni.aud = {};
 
-%% Clean the data
-
-% Clean behavioral data
-...
-
-% Filter all EEG data
-...
-
-% Semi-automatedly preprocess the unimodal data
-...
-
-% Semi-automatedly preprocess the multimodal data
-...
-
 
 %% Run the source reconstruction pipeline
 
@@ -99,13 +87,13 @@ exceptions.conditions.uni.aud = {};
 create_subject_headmodels(paths, filenames, defaults, exceptions, subject_codes, []);
 
 % Source-reconstruct unimodal data
-source_reconstruct_unimodal(paths, filenames, defaults, exceptions, trialcodes, stim_freq, subject_codes, [], [])
+source_reconstruct_unimodal(paths, filenames, defaults, exceptions, trialcodes, stim_freq, subject_codes, [], []) 
 
 % Get group-level voxels
-group_voxel_table = extract_unimodal_group_peak_voxels(paths, filenames, defaults, exceptions, subject_codes);
+voxel_table = extract_unimodal_group_peak_voxels(paths, filenames, defaults, exceptions, subject_codes);
 
 % Source-reconstruct multimodal data and apply sign flipping
-...
+source_reconstruct_multimodal(paths, filenames, defaults, exceptions, stim_freq, voxel_table, subject_codes, []);
 
 % Backsort trials and compute subject-level ERPs
 ...

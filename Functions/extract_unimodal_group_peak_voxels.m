@@ -30,7 +30,7 @@ for i = 1:numel(subject_codes)
     end
 
     % Load auditory if not an exception
-    if ~any(strcmp('aud', fieldnames(exceptions.conditions.uni))) || ~any(strcmp(subj_code, exceptions.conditions.uni.aud(:,1)))
+    if ~any(strcmp('aud', fieldnames(exceptions.conditions.uni))) || ~any(strcmp(subj_code, exceptions.conditions.uni.aud))
         % Auditory - power
         load([paths_subj.derivative.eeg 'sub-' subj_code '_aud' filenames.uni.source_power], 'power_source_norm');
         group_power_source_aud{i} = power_source_norm;
@@ -41,7 +41,7 @@ for i = 1:numel(subject_codes)
     end
 
     %Load visual if not an exception
-    if ~any(strcmp('vis', fieldnames(exceptions.conditions.uni))) || ~any(strcmp(subj_code, exceptions.conditions.uni.vis(:,1)))
+    if ~any(strcmp('vis', fieldnames(exceptions.conditions.uni))) || ~any(strcmp(subj_code, exceptions.conditions.uni.vis))
         % Visual - power
         load([paths_subj.derivative.eeg 'sub-' subj_code '_vis' filenames.uni.source_power], 'power_source_norm');
         group_power_source_vis{i} = power_source_norm;
