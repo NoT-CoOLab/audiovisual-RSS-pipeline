@@ -11,10 +11,10 @@ output_type = check_if_power_or_itpc(source_data);
 % Plot
 cfg = [];
 cfg.method        = 'ortho';
-cfg.funparameter  = output_type;
+cfg.funparameter  = char(output_type);
 cfg.funcolorlim   = 'maxabs';
 cfg.funcolormap   = 'cool';
-cfg.maskparameter = output_type;
+cfg.maskparameter = char(output_type);
 cfg.opacitylim    = 'zeromax';
 cfg.atlas = defaults.atlas;
 cfg.atlas.coordsys = 'mni';

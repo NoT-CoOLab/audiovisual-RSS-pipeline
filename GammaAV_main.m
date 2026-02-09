@@ -37,6 +37,10 @@ addpath(genpath(paths.code));
 paths.fieldtrip.base = setup_fieldtrip;
 paths.fieldtrip.headmodel = fullfile(paths.fieldtrip.base, 'template', 'headmodel\'); % default headmodel, in the absence of subject MRI scans
 
+% Add Circular Stats toolbox to path
+paths.circstats = 'C:\Users\lauraha\AppData\Roaming\MathWorks\MATLAB Add-Ons\Collections\Circular Statistics Toolbox (Directional Statistics)';
+addpath(paths.circstats)
+
 % Load default Fieldtrip variables
 defaults.mri = load(fullfile(paths.fieldtrip.headmodel, 'standard_mri'), 'mri'); % MRI template, in mm
 defaults.vol = load(fullfile(paths.fieldtrip.headmodel, 'standard_bem'), 'vol'); % boundary element model, in mm
@@ -45,7 +49,7 @@ cfg = []; cfg.layout='biosemi128'; defaults.lay = ft_prepare_layout(cfg, []); cl
 defaults.atlas = ft_read_atlas('\\analyse7\Project0417\template\ROI_MNI_V4.nii', 'format', 'aal', 'labelfile', '\\analyse7\Project0417\template\ROI_MNI_V4.txt');
 
 % Ensure the main output folders exist
-[~] = setup_dir(paths.outputs.all, false);
+[~] = setup_dir(paths.outputs.all, false); % false = without a subfolder labelled as today's date
 [~] = setup_dir(paths.outputs.uni, false);
 [~] = setup_dir(paths.outputs.multi, false);
 
@@ -64,6 +68,8 @@ filenames.leadfield_sl = '_grid_sl_finite'; % output of source_reconstruct_unimo
 trialcodes.uni.aud = 1;
 trialcodes.uni.vis = 2;
 trialcodes.uni.blk = 3;
+trialcodes.beh.correct = 1;
+trialcodes.beh.incorrect = 0;
 
 % Define subject codes as strings (not char, else they merge into one string)
 subject_codes = string(1:24); % e.g. ["101","102","103"...], or ["con1","con2","exp1"...]
@@ -83,21 +89,19 @@ exceptions.conditions.uni.aud = {};
 
 %% Run the source reconstruction pipeline
 
-% Create a headmodel for each subject
+% Create a headmodel for each subject (interactive user input required)
 create_subject_headmodels(paths, filenames, defaults, exceptions, subject_codes, []);
 
-% Source-reconstruct unimodal data
+% Source-reconstruct unimodal data (passive - can run in the background)
 source_reconstruct_unimodal(paths, filenames, defaults, exceptions, trialcodes, stim_freq, subject_codes, [], []) 
 
-% Get group-level voxels
+% Get group-level voxels (interactive user input required)
 voxel_table = extract_unimodal_group_peak_voxels(paths, filenames, defaults, exceptions, subject_codes);
 
-% Source-reconstruct multimodal data and apply sign flipping
+% Source-reconstruct multimodal data and apply sign flipping (interactive user input required)
 source_reconstruct_multimodal(paths, filenames, defaults, exceptions, stim_freq, voxel_table, subject_codes, []);
 
-% Backsort trials and compute subject-level ERPs
+% Backsort trials; then, visualize grand-average ERPs, phase distributions, and realigned accuracy trends
 ...
 
-% Visualize grand-average ERPs, phase distributions, and realigned accuracy trends
-... 
 

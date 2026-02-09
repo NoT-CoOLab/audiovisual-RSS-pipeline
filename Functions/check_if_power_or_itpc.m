@@ -5,12 +5,12 @@ function output_type = check_if_power_or_itpc(data)
 %   data (struct): Fieldtrip data structure, sensor or source level
 %
 % Outputs:
-%   output_type (ch): 'powspctrm' for evoked power; 'itpc' for inter-trial phase coherence
+%   output_type (str): powspctrm for evoked power; itpc for inter-trial phase coherence
 
 if isfield(data, 'powspctrm')
-    output_type = 'powspctrm';
+    output_type = "powspctrm";
 elseif isfield(data, 'itpc')
-    output_type = 'itpc';
+    output_type = "itpc";
 end
 
 end

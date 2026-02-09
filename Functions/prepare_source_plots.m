@@ -28,7 +28,7 @@ data_for_voxel_plot.(output_type) = output;
 
 % Source data interpolated to MRI
 cfg = [];
-cfg.parameter = output_type;
+cfg.parameter = char(output_type);
 data_for_mri_plot = ft_sourceinterpolate(cfg, data_for_voxel_plot, defaults.mri.mri);
 
 end

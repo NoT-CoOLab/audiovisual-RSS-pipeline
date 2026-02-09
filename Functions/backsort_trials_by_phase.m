@@ -1,0 +1,512 @@
+function data_for_stats = backsort_trials_by_phase(paths, filenames, foi, subject_codes)
+% BACKSORT_TRIALS_BY_PHASE - Compute the true phase at the frequency of interest between the time series at the visual ROI
+% and auditory ROI for each trial and subject; reassign a phase bin based on this phase and store eeg & beh outputs for 
+% statistical analyses; plot group-level results
+%
+% Inputs:
+%   paths (struct): Study-specific paths, including .data.derivative
+%   filenames (struct): Study-specific filenames, including .multi.source_ROIs
+%   foi (double): The frequency of interest, usually the stimulation frequency
+%   subject_codes (array of str): One string per subject code, for all study subjects
+%
+% Outputs:
+%   data_for_stats (table): Comprehensive table for statistical analyses
+
+
+%% Preparations
+
+% Prompt user for analysis choices
+[inputBins, fileExtBins] = choose_method_variants("bins");
+[inputGS, fileExtGS] = choose_method_variants("GrammSchmidt");
+[inputRay, fileExtRay] = choose_method_variants("Rayleigh");
+fileExtFull = [fileExtBins fileExtGS fileExtRay]; % a filename extension to be added to stored data/plots, to identify the parameters chosen
+
+% Create output directories, if not yet available
+paths.outputs.multi_results = setup_dir(fullfile(paths.outputs.multi, 'trial-sorting', ['outputs' fileExtFull]), false); 
+paths.outputs.multi_ind_phases = setup_dir(fullfile(paths.outputs.multi_results, 'individual-phases'), false);
+
+% Initialize variables to store the outputs for all subjects
+all_subj_bin_counts = nan(length(subject_codes), 4); % number of trials per subject assigned to each phase bin (for plot)
+all_subj_accuracy = nan(length(subject_codes), 5); % accuracy for phase bins 90/270 per subject (for plot)
+data_for_stats = table();   
+
+
+%% Loop over all subjects
+
+% To catch any errors
+subjects_failed = [];
+
+for i = numel(subject_codes)
+
+    try
+
+        %% Load data
+        subj_code = char(subject_codes(i)); 
+        paths_subj.derivative.eeg = fullfile(paths.data.derivative, ['sub-' subj_code], 'eeg\');
+        load([paths_subj.derivative.eeg 'sub-' subj_code filenames.multi.source_ROIs], 'source_ROI_aud_left','source_ROI_aud_right', 'source_ROI_vis');
+
+        % Average left and right auditory sources
+        source_ROI_aud = source_ROI_aud_right;  % use right as template
+        for j = 1:numel(source_ROI_aud_right.trial)
+            source_ROI_aud.trial{j} = mean([source_ROI_aud_left.trial{j}; source_ROI_aud_right.trial{j}], 1);
+        end
+
+        % Bandpass-filter the source level time series data
+        cfg = [];
+        cfg.bpfilter = 'yes';
+        cfg.bpfreq = [(foi-2.5) (foi+2.5)]; 
+        cfg.bpfilttype = 'fir'; 
+        source_aud_filt = ft_preprocessing(cfg, source_ROI_aud);
+        source_vis_filt = ft_preprocessing(cfg, source_ROI_vis);
+
+
+        %% Compute true phase difference between visual and auditory sources at trial level
+
+        % Optional: Orthogonalize auditory timeseries using Gram Schmidt-correction
+        if inputGS == "Yes"
+            source_ROI_aud.trial = cellfun(@(v,a) orthogonalizeTimeDomain(v(:).', a(:).'), source_ROI_vis.trial, source_ROI_aud.trial, 'UniformOutput', false);
+        end
+
+        % Hilbert-transform the filtered data to angles
+        cfg = [];
+        cfg.hilbert = 'angle';
+        source_aud_angle = ft_preprocessing(cfg, source_aud_filt);
+        source_vis_angle = ft_preprocessing(cfg, source_vis_filt);
+
+        % Compute the true phase difference between the visual and auditory sources, with Rayleigh test
+        phase_diffs_correct = compute_trial_phase_diff(source_aud_angle, source_vis_angle, trialcodes, 'correct');
+        phase_diffs_incorrect = compute_trial_phase_diff(source_aud_angle, source_vis_angle, trialcodes, 'incorrect');
+        phase_diffs_all_trials = [phase_diffs_correct; phase_diffs_incorrect];
+
+        % Optional: reject trials that don't pass the Rayleigh test (no significant phase preference)
+        % keep only significant trials (FDR-corrected) 
+        if inputRay == "Yes"
+            alpha = 0.05;
+            phase_diffs_all_trials(:,6) = mafdr(phase_diffs_all_trials(:,5), 'BHFDR', true); % this requires the bioinformatics toolbox
+            phase_diffs_all_trials = phase_diffs_all_trials(phase_diffs_all_trials(:,6) < alpha, :);
+        else
+            phase_diffs_all_trials(:,6) = missing;
+        end
+
+
+        %% Assign each trial to one of four phase bins
+
+        % Sort the matrix by phase difference values
+        phase_diffs_all_trials_sorted = sortrows(phase_diffs_all_trials,1); 
+
+        % Equal-sized bins: as in Wang et al. (2023), each phase bin has the same amount of trials
+        if inputBins == "Equal"
+            [idx1, idx2, idx3, idx4, phases] = bin_phases_equal(phase_diffs_all_trials_sorted(:,1)); 
+        % Fixed bins: force limits on the unit circle -> more accurate reassignment, with the caveat of unequal trial numbers per bin
+        elseif inputBins == "Fixed"
+            [idx1, idx2, idx3, idx4, phases] = bin_phases_fixed(phase_diffs_all_trials_sorted(:,1));
+        end
+       
+        % Collect per-subject counts for each phase bin, for group plot
+        all_subj_bin_counts(i, :) = [numel(idx1) numel(idx2) numel(idx3) numel(idx4)];
+
+        % Add a column to the sorted phase diffs matrix with the reassigned phase bin
+        phase_diffs_all_trials_sorted(idx1, 7) = 0;
+        phase_diffs_all_trials_sorted(idx2, 7) = 90;
+        phase_diffs_all_trials_sorted(idx3, 7) = 180;
+        phase_diffs_all_trials_sorted(idx4, 7) = 270;
+      
+        % Plot the distribution of trials per phase bin for this subject
+        f = figure();
+        subplot(2,2,1)
+        rose(phases(idx1))
+        title(sprintf('Bin 1 (n = %d)', numel(idx1)))
+        subplot(2,2,2)
+        rose(phases(idx2))
+        title(sprintf('Bin 2 (n = %d)', numel(idx2)))
+        subplot(2,2,3)
+        rose(phases(idx3))
+        title(sprintf('Bin 3 (n = %d)', numel(idx3)))
+        subplot(2,2,4)
+        rose(phases(idx4))
+        title(sprintf('Bin 4 (n = %d)', numel(idx4)))
+        % Store & close
+        saveas(f, fullfile(paths.outputs.multi_ind_phases, ['subj' subj_code '_phases.jpg']));        
+        close(f)
+
+
+        %% Compute trial-level power to add to output table
+
+        % Get normalized evoked power at 40 Hz at the visual ROI per trial 
+        power_vis = compute_power(source_ROI_vis, foi, false, true); % not bandpass-filtered
+        power_vis_norm = normalize_output(source_ROI_vis, power_vis, foi, 'shuffle');
+
+        % Get normalized evoked power at 40 Hz at the auditory ROI per trial
+        power_aud = compute_power(source_ROI_aud, foi, false, true); % not bandpass-filtered
+        power_aud_norm = normalize_output(source_ROI_aud, power_aud, foi, 'shuffle');
+
+        % Match trial numbers to power values (in case of any missing trials)
+        nr_trials = length(power_vis_norm.trialinfo); % total number of sorted trials
+        power_sources_norm = NaN(nr_trials, 3);
+        for j = 1:length(power_sources_norm)
+            power_sources_norm(j,1) = power_vis_norm.trialinfo{j,1}.trialnum; % original trial number
+            power_sources_norm(j,2) = power_vis_norm.powspctrm(j); % power at the visual source for this trial
+            power_sources_norm(j,3) = power_aud_norm.powspctrm(j); % power at the auditory source for this trial
+        end
+    
+        % Match values to reordered trial numbers in the output array
+        % (accounts for any missing trials in either array)
+        for j = 1:length(phase_diffs_all_trials_sorted)
+            trial_num = phase_diffs_all_trials_sorted(j,3);
+            match = (power_sources_norm(:,1) == trial_num);
+            if any(match)
+                idx = find(match, 1);
+                phase_diffs_all_trials_sorted(j,8) = power_sources_norm(idx,2);
+                phase_diffs_all_trials_sorted(j,9) = power_sources_norm(idx,3);
+            else 
+                phase_diffs_all_trials_sorted(j,8) = NaN;
+                phase_diffs_all_trials_sorted(j,9) = NaN;
+            end
+        end
+
+
+        %% Compute permuted standard deviation of recall accuracy
+
+        % Calculate standard deviation of the 4 phase bins, with trials in shuffled order
+        std_all = zeros(100,1);
+        seed = 0; rng(seed); % use a seed for replicability, and same random order for all subjects
+        for j = 1:100
+            newbin = randsample(1:nr_trials, nr_trials); 
+            newidx1 = idx1;
+            newidx2 = idx2;
+            newidx3 = idx3;
+            newidx4 = idx4;
+            bin_means = [
+            mean(phase_diffs_all_trials_sorted(newbin(newidx1),2), 'omitnan')
+            mean(phase_diffs_all_trials_sorted(newbin(newidx2),2), 'omitnan')
+            mean(phase_diffs_all_trials_sorted(newbin(newidx3),2), 'omitnan')
+            mean(phase_diffs_all_trials_sorted(newbin(newidx4),2), 'omitnan')
+            ];
+            bin_means = bin_means(~isnan(bin_means)); % remove empty bins
+            if numel(bin_means) > 1
+                std_all(j,1) = std(bin_means);
+            else
+                std_all(j,1) = NaN;
+            end
+        end
+        avg_std = mean(std_all);
+
+        % Store values for group plot
+        all_subj_accuracy(i,1) = mean(phase_diffs_all_trials_sorted(idx2,2)); % average recall accuracy for bin 90
+        all_subj_accuracy(i,2) = mean(phase_diffs_all_trials_sorted(idx4,2)); % average recall accuracy for bin 270
+        all_subj_accuracy(i,3) = avg_std; % permuted standard deviation
+        all_subj_accuracy(i,4) = (all_subj_accuracy(i,1) - mean(phase_diffs_all_trials_sorted(:,2))) / avg_std; % Normalized accuracy for bin 90: Subtract mean memory performance across all trials and divide by mean STD of this subject
+        all_subj_accuracy(i,5) = (all_subj_accuracy(i,2) - mean(phase_diffs_all_trials_sorted(:,2))) / avg_std; % Normalized accuracy for bin 270
+
+
+        %% Output table per subject, added to group table
+
+        table_subj = table( ...
+        repmat(subj_code, nr_trials, 1), ... % subject code
+        phase_diffs_all_trials_sorted(:,3), ...   % trialnum
+        phase_diffs_all_trials_sorted(:,2), ...   % remembered (1/0)
+        (phase_diffs_all_trials_sorted(:,2) - mean(phase_diffs_all_trials_sorted(:,2)))./avg_std, ... % normalized accuracy
+        phase_diffs_all_trials_sorted(:,1), ...   % phase (rad)
+        phase_diffs_all_trials_sorted(:,7), ... % reassigned phase bin
+        phase_diffs_all_trials_sorted(:,4), ...   % r
+        phase_diffs_all_trials_sorted(:,5), ...   % p
+        phase_diffs_all_trials_sorted(:,6), ...   % corrected p
+        phase_diffs_all_trials_sorted(:,8), ... % evoked power at the visual ROI
+        phase_diffs_all_trials_sorted(:,9), ... % evoked power at the merged auditory ROI
+        'VariableNames', {'subj','trialnum','remembered','remembered_norm','phase_rad','mean_phase_bin_deg','r','p','p_corr','power_vis','power_aud'} ...
+        );
+    
+        % Append to group table (not preallocated due to differing numbers of trials)
+        data_for_stats = [data_for_stats; table_subj]; 
+
+
+        %% Compute ERPs per reassigned phase bin, for grand average plots & phase tests
+
+        % Time of interest
+        cfg = [];
+        cfg.latency = [-1 4];
+        source_aud_filt = ft_selectdata(cfg, source_aud_filt);
+        source_vis_filt = ft_selectdata(cfg, source_vis_filt);
+
+        % Bin 0
+        [ERP_aud_0, ERP_vis_0] = compute_ERP_source_bin(phase_diffs_all_trials_sorted, idx1, source_aud_filt, source_vis_filt);
+        % Bin 90
+        [ERP_aud_90, ERP_vis_90] = compute_ERP_source_bin(phase_diffs_all_trials_sorted, idx2, source_aud_filt, source_vis_filt);
+        % Bin 180
+        [ERP_aud_180, ERP_vis_180] = compute_ERP_source_bin(phase_diffs_all_trials_sorted, idx3, source_aud_filt, source_vis_filt);
+        % Bin 270
+        [ERP_aud_270, ERP_vis_270] = compute_ERP_source_bin(phase_diffs_all_trials_sorted, idx3, source_aud_filt, source_vis_filt);
+
+        % Store
+        ERP_source.aud_0{i,1} = ERP_aud_0;
+        ERP_source.aud_90{i,1} = ERP_aud_90;
+        ERP_source.aud_180{i,1} = ERP_aud_180;
+        ERP_source.aud_270{i,1} = ERP_aud_270;
+    
+        ERP_source.vis_0{i,1} = ERP_vis_0;
+        ERP_source.vis_90{i,1} = ERP_vis_90;
+        ERP_source.vis_180{i,1} = ERP_vis_180;
+        ERP_source.vis_270{i,1} = ERP_vis_270;
+
+
+    catch 
+        subjects_failed = [subjects_failed s];
+    end
+end
+
+% Store the table with all data for all subjects, to be used in the analysis notebook
+writetable(data_for_stats, [paths.outputs.multi_results '\data-for-stats' fileExtFull '.csv'])
+
+if ~isempty(subjects_failed)
+    fprintf('\n⚠ WARNING: The code failed for the following subjects:\n')
+    for s = subjects_failed
+        fprintf('\nSubj %s\n', s);
+    end
+    return % abort here if anything did not work for at least one subject
+else
+    fprintf('\n✅ All selected subjects processed successfully\n')
+end
+
+
+%% Calculate Grand Average ERPs
+
+% Clear from empty data and grand-average ERPs by ROI / bin
+conditions = fieldnames(ERP_source);
+for i=1:numel(conditions)
+    cond = conditions{i};
+
+    ERP_source.(cond) = ERP_source.(cond)(~cellfun(@isempty, ERP_source.(cond)));
+    if ~isempty(ERP_source.(conditions{i}))
+        ERPs_GA.(cond) = ft_timelockgrandaverage([], ERP_source.(cond){:});
+    else 
+        ERPs_GA.(cond) = [];
+        fprintf('\n⚠ WARNING: No ERPs to create a grand average for bin %s\n', cond)
+    end
+end
+
+
+%% Get phase differences between auditory and visual sources at each offset
+
+% Overwrite the grand average ERPs by the z-score normalized ones for the plots, and get V-A phase diff for plot
+sample_freq = source_ROI_vis.fsample;
+[ERPs_GA.vis_0, ERPs_GA.aud_0, phase_diff_0] = compute_group_phase_diff(ERPs_GA, sample_freq, '0');
+[ERPs_GA.vis_90, ERPs_GA.aud_90, phase_diff_90] = compute_group_phase_diff(ERPs_GA, sample_freq, '90');
+[ERPs_GA.vis_180, ERPs_GA.aud_180, phase_diff_180] = compute_group_phase_diff(ERPs_GA, sample_freq, '180');
+[ERPs_GA.vis_270, ERPs_GA.aud_270, phase_diff_270] = compute_group_phase_diff(ERPs_GA, sample_freq, '270');
+
+
+%% Plot: 0º and 90º bins
+
+% Define consistent aesthetics
+colors.vis = [0.8 0.4 0];
+colors.aud = [0 0.45 0.7];
+colors.zoom = [0.8 0.8 0.8];
+colors.hist = [0.8 0.6 0.7];
+limits.fullERP.x = [0.5 2.5];
+limits.fullERP.y = [-6.5 6.5];
+limits.zoom.x_start = 1;
+limits.zoom.x_end = 1.2;
+limits.zoom.y_start = -6.5;
+limits.zoom.y_end = 6.5;
+t0 = ERPs_GA.vis_90.time;
+
+% Open a full-screen figure
+fbin12=figure;
+fbin12.Units='normalized';
+fbin12.OuterPosition=[0 0 1 1]; 
+
+% Bin 0, time series ERP, full trial
+subplot(3,6,1:3);
+plot(t0, ERPs_GA.vis_0,'LineWidth',1,'Color', colors.vis), xlim(limits.fullERP.x), ylim(limits.fullERP.y), title('Phase bin 1');
+hold on;
+plot(t0, ERPs_GA.aud_0,'LineWidth',1,'Color', colors.aud), xlim(limits.fullERP.x), ylim(limits.fullERP.y)
+ylabel('Normalised Amplitude')
+ax = gca; ax.FontSize = 16; ax.FontName = 'Arial';
+fill([limits.zoom.x_start limits.zoom.x_start limits.zoom.x_end limits.zoom.x_end], ...
+    [limits.zoom.y_start limits.zoom.y_end limits.zoom.y_end limits.zoom.y_start], ...
+    colors.zoom,'FaceAlpha',.4,'EdgeAlpha',0)
+
+% Bin 0, time series ERP, zoom-in
+subplot(3,6,7:9);
+plot(t0, ERPs_GA.vis_0,'LineWidth',2,'Color', colors.vis), xlim([limits.zoom.x_start limits.zoom.x_end]), ylim([limits.zoom.y_start limits.zoom.y_end])
+hold on;
+plot(t0, ERPs_GA.aud_0,'LineWidth',2,'Color', colors.aud), xlim([limits.zoom.x_start limits.zoom.x_end]), ylim([limits.zoom.y_start limits.zoom.y_end])
+xlabel('Time (s)')
+ax = gca; ax.FontSize = 16; ax.FontName = 'Arial';
+
+% Bin 90, time series ERP, full trial
+subplot(3,6,4:6);
+plot(t0, ERPs_GA.vis_90,'LineWidth',1,'Color', colors.vis), xlim(limits.fullERP.x), ylim(limits.fullERP.y), title('Phase bin 1');
+hold on;
+plot(t0, ERPs_GA.aud_90,'LineWidth',1,'Color', colors.aud), xlim(limits.fullERP.x), ylim(limits.fullERP.y)
+ylabel('Normalised Amplitude')
+ax = gca; ax.FontSize = 16; ax.FontName = 'Arial';
+fill([limits.zoom.x_start limits.zoom.x_start limits.zoom.x_end limits.zoom.x_end], ...
+    [limits.zoom.y_start limits.zoom.y_end limits.zoom.y_end limits.zoom.y_start], ...
+    colors.zoom,'FaceAlpha',.4,'EdgeAlpha',0)
+
+% Bin 90, time series ERP, zoom-in
+subplot(3,6,10:12);
+plot(t0, ERPs_GA.vis_90,'LineWidth',2,'Color', colors.vis), xlim([limits.zoom.x_start limits.zoom.x_end]), ylim([limits.zoom.y_start limits.zoom.y_end])
+hold on;
+plot(t0, ERPs_GA.aud_90,'LineWidth',2,'Color', colors.aud), xlim([limits.zoom.x_start limits.zoom.x_end]), ylim([limits.zoom.y_start limits.zoom.y_end])
+xlabel('Time (s)')
+ax = gca; ax.FontSize = 16; ax.FontName = 'Arial';
+
+% signal circ plots
+subplot(3,6,14);
+circ_plot(phase_diff_0','hist',[],30,false,true,'linewidth',4,'color',colors.hist)
+ax = gca; ax.FontSize = 16; ax.FontName = 'Arial';
+
+subplot(3,6,17);
+circ_plot(phase_diff_90','hist',[],30,false,true,'linewidth',4,'color',colors.hist)
+ax = gca; ax.FontSize = 16; ax.FontName = 'Arial';
+
+% Save
+saveas(gcf, [paths.outputs.multi_results '\phase-distribution-bins12' fileExtFull '.jpg']);
+
+
+%% PLOT 180 and 270
+
+% Open a full-screen figure
+fbin34=figure;
+fbin34.Units='normalized';
+fbin34.OuterPosition=[0 0 1 1]; 
+
+% Bin 180, time series ERP, full trial
+subplot(3,6,1:3);
+plot(t0, ERPs_GA.vis_180,'LineWidth',1,'Color', colors.vis), xlim(limits.fullERP.x), ylim(limits.fullERP.y), title('Phase bin 1');
+hold on;
+plot(t0, ERPs_GA.aud_180,'LineWidth',1,'Color', colors.aud), xlim(limits.fullERP.x), ylim(limits.fullERP.y)
+ylabel('Normalised Amplitude')
+ax = gca; ax.FontSize = 16; ax.FontName = 'Arial';
+fill([limits.zoom.x_start limits.zoom.x_start limits.zoom.x_end limits.zoom.x_end], ...
+    [limits.zoom.y_start limits.zoom.y_end limits.zoom.y_end limits.zoom.y_start], ...
+    colors.zoom,'FaceAlpha',.4,'EdgeAlpha',0)
+
+% Bin 180, time series ERP, zoom-in
+subplot(3,6,7:9);
+plot(t0, ERPs_GA.vis_180,'LineWidth',2,'Color', colors.vis), xlim([limits.zoom.x_start limits.zoom.x_end]), ylim([limits.zoom.y_start limits.zoom.y_end])
+hold on;
+plot(t0, ERPs_GA.aud_180,'LineWidth',2,'Color', colors.aud), xlim([limits.zoom.x_start limits.zoom.x_end]), ylim([limits.zoom.y_start limits.zoom.y_end])
+xlabel('Time (s)')
+ax = gca; ax.FontSize = 16; ax.FontName = 'Arial';
+
+% Bin 270, time series ERP, full trial
+subplot(3,6,4:6);
+plot(t0, ERPs_GA.vis_270,'LineWidth',1,'Color', colors.vis), xlim(limits.fullERP.x), ylim(limits.fullERP.y), title('Phase bin 1');
+hold on;
+plot(t0, ERPs_GA.aud_270,'LineWidth',1,'Color', colors.aud), xlim(limits.fullERP.x), ylim(limits.fullERP.y)
+ylabel('Normalised Amplitude')
+ax = gca; ax.FontSize = 16; ax.FontName = 'Arial';
+fill([limits.zoom.x_start limits.zoom.x_start limits.zoom.x_end limits.zoom.x_end], ...
+    [limits.zoom.y_start limits.zoom.y_end limits.zoom.y_end limits.zoom.y_start], ...
+    colors.zoom,'FaceAlpha',.4,'EdgeAlpha',0)
+
+% Bin 270, time series ERP, zoom-in
+subplot(3,6,10:12);
+plot(t0, ERPs_GA.vis_270,'LineWidth',2,'Color', colors.vis), xlim([limits.zoom.x_start limits.zoom.x_end]), ylim([limits.zoom.y_start limits.zoom.y_end])
+hold on;
+plot(t0, ERPs_GA.aud_270,'LineWidth',2,'Color', colors.aud), xlim([limits.zoom.x_start limits.zoom.x_end]), ylim([limits.zoom.y_start limits.zoom.y_end])
+xlabel('Time (s)')
+ax = gca; ax.FontSize = 16; ax.FontName = 'Arial';
+
+% signal circ plots
+subplot(3,6,14);
+circ_plot(phase_diff_180','hist',[],30,false,true,'linewidth',4,'color',colors.hist)
+ax = gca; ax.FontSize = 16; ax.FontName = 'Arial';
+
+subplot(3,6,17);
+circ_plot(phase_diff_270','hist',[],30,false,true,'linewidth',4,'color',colors.hist)
+ax = gca; ax.FontSize = 16; ax.FontName = 'Arial';
+
+% Save
+saveas(gcf, [paths.outputs.multi_results '\phase-distribution-bins34' fileExtFull '.jpg']);
+
+
+%% Plot: per-subject counts per bin (0°, 90°, 180°, 270°)
+
+% Keep only rows actually filled (in case some subjects were skipped)
+valid_rows = all(~isnan(all_subj_bin_counts), 2);
+counts = all_subj_bin_counts(valid_rows, :);
+
+% X positions for bins
+x = 1:4;
+
+figure('Name','Bin counts per subject'); hold on;
+
+% Light grey subject traces with transparency
+for r = 1:size(counts,1)
+    try
+        plot(x, counts(r,:), '-', 'LineWidth', 1, 'Color', [0.5 0.5 0.5 0.25]);
+    catch
+        p = plot(x, counts(r,:), '-', 'LineWidth', 1, 'Color', [0.7 0.7 0.7]);
+        p.Color(4) = 0.25;
+    end
+end
+
+% Mean and SEM (NaN-robust)
+mean_counts = mean(counts, 1, 'omitnan');
+sem_counts  = std(counts, 0, 1, 'omitnan') ./ sqrt(sum(~isnan(counts), 1));
+
+% --- SEM error bars (same red, no caps)
+errorbar(x, mean_counts, sem_counts, 'LineStyle','none', ...
+    'LineWidth', 1.8, 'Color', [0.85 0.1 0.1], 'CapSize', 0);
+
+% Mean line in red (on top)
+plot(x, mean_counts, '-o', 'LineWidth', 2.5, ...
+    'Color', [0.85 0.1 0.1], 'MarkerFaceColor', [0.85 0.1 0.1]);
+
+% Aesthetics
+xlim([0.8 4.2]);
+ylim([min(min(all_subj_bin_counts))-1 max(max(all_subj_bin_counts))+1]);
+xticks(1:4);
+xticklabels({'0°','90°','180°','270°'});
+xlabel('Phase bin');
+ylabel('Number of trials kept');
+title('Trials per phase bin (per subject traces + mean ± SEM)');
+set(gca, 'FontSize', 14, 'FontName', 'Arial');
+box off; grid off;
+
+% Store
+saveas(gcf, [paths.outputs.multi_results '\trials-per-bin' fileExtFull '.jpg']);
+
+
+%% Plot: subject-wise recall accuracy (90° vs 270°)
+
+data = all_subj_accuracy(:,1:2);   
+nSubj = size(data,1);
+
+figure('Name','SubjectwiseRecall');
+hold on;
+
+% --- plot each subject's line ---
+for s = 1:nSubj
+    plot([1 2], data(s,:), '-o', ...
+        'Color', [0.75 0.75 0.75], ...
+        'MarkerFaceColor', [0.75 0.75 0.75], ...
+        'LineWidth', 1);
+end
+
+% --- overlay mean ± SEM ---
+meanVals = mean(data, 'omitnan');
+steVals  = std(data, 'omitnan') ./ sqrt(nSubj);
+
+errorbar(1:2, meanVals, steVals, '-o', ...
+    'Color', [0.8 0.4 0], ...
+    'MarkerFaceColor', [0.8 0.4 0], ...
+    'LineWidth', 2.5);
+
+% --- aesthetics ---
+xlim([0.8 2.2]);
+xticks([1 2]);
+xticklabels({'90°', '270°'});
+xlabel('Realigned phase bin');
+ylabel('Average recall accuracy');
+set(gca, 'FontSize', 14, 'FontName', 'Arial');
+box off;
+
+% Store
+saveas(gcf, [paths.outputs.multi_results '\realigned-trial-accuracy' fileExtFull '.jpg']);
+
+end

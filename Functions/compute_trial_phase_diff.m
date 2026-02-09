@@ -1,0 +1,63 @@
+function output = compute_trial_phase_diff(source_aud_angle, source_vis_angle, trialcodes, response)
+% COMPUTE_TRIAL_PHASE_DIFF - Compute the true phase difference between a visual and an auditory source for a subset of trials
+%
+% Inputs:
+%   source_aud_angle (struct): Fieldtrip data structure with trial data as Hilbert angle time series (output of
+%                               ft_preprocessing() with cfg.hilbert = 'angle') -> auditory averaged ROI
+%   source_vis_angle (struct): The equivalent for the visual ROI
+%   trialcodes (struct): Study-specific numeric codes for the trial conditions, with the fields .beh.correct and
+%                        .beh.incorrect each containing one integer (usually 1 and 0)
+%   response (ch): 'correct' or 'incorrect'
+%
+% Outputs:
+%   output (double): A matrix containing trial-level data. Columns: mean vis-aud phase difference | response code | trial
+%   nr | circular r value | rayleigh p-value
+
+
+% Select trials for correct or incorrect responses only, as indicated
+cfg = [];
+cfg.trials = find(cell2mat(cellfun(@(x) x.sme == trialcodes.beh.(response) , source_aud_angle.trialinfo, 'UniformOutput', false)));
+cfg.latency = [-1 4];
+source_aud_angle_subset = ft_selectdata(cfg,source_aud_angle);
+source_vis_angle_subset = ft_selectdata(cfg,source_vis_angle);
+trial_nrs = cell2mat(cellfun(@(x) x.trialnum , source_aud_angle_subset.trialinfo, 'UniformOutput', false)); % The number assigned to each trial
+
+% Get angle data
+aud_angles = source_aud_angle_subset.trial;
+vis_angles = source_vis_angle_subset.trial;
+
+% Preallocate output cells 
+nr_of_trials = numel(trial_nrs); % The total amount of trials with correct or incorrect responses
+aud_unwrapped = cell(1, nr_of_trials);
+vis_unwrapped = cell(1, nr_of_trials);
+phase_diffs = cell(1, nr_of_trials);
+mean_phase_diffs = zeros(nr_of_trials, 1);
+circular_r = zeros(nr_of_trials, 1);
+rayleigh_p = zeros(nr_of_trials, 1);
+
+% Select trial timepoints of interest: 1.5 - 3.5 because the data start at -1 
+sample_freq = source_vis_angle.fsample;
+t0 = floor(sample_freq*1.5)+1; % from... % TODO (@Danying): why +1?
+t1 = floor(sample_freq*3.5)+1; % ...to % TODO (@Danying): why +1?
+
+for t = 1:nr_of_trials
+    % Unwrap phase angles - necessary to compute the mean phase angles per trial
+    aud_unwrapped{1,t} = unwrap(aud_angles{1,t});
+    vis_unwrapped{1,t} = unwrap(vis_angles{1,t});
+    
+    % Calculate phase difference of the visual minus auditory source (unwrapped angles) at each trial timepoint between 0.5 and
+    % 2.5 s post stimulus onset, in radians (needed for circ_r)
+    phase_diffs{1,t} = vis_unwrapped{1,t}(t0:t1) - aud_unwrapped{1,t}(t0:t1); 
+    
+    % Average to one phase difference value per trial
+    mean_phase_diffs(t,1) = circ_mean(phase_diffs{1,t},[],2); % mean direction of the time points over 0.5 and 2.5 s
+    mean_phase_diffs(t,1) = mod(mean_phase_diffs(t,1)+pi, 2*pi)-pi; % mod -pi to pi
+    
+    % Circular concentration and Rayleigh p-value per trial
+    circular_r(t,1) = mean(circ_r(phase_diffs{1,t})); % mean resultant vector length for circular data
+    rayleigh_p(t,1) = circ_rtest(phase_diffs{1,t}); % Rayleigh test for non-uniformity of circular data - H0: the population is uniformly distributed around the circle
+end
+
+output = [mean_phase_diffs  repmat(trialcodes.beh.(response), nr_of_trials, 1)  trial_nrs  circular_r  rayleigh_p];
+
+end
