@@ -12,13 +12,20 @@ function itpc = compute_itpc(data, foi, avg_time_freq)
 % Fourier coefficients for the full trial length & freq range
 cfg=[];
 cfg.output='fourier';
-cfg.method='mtmconvol';
 cfg.toi= -1:0.05:4; %in seconds
 cfg.foi= (foi-1):0.5:(foi+1);
-window = 1.0;
-cfg.t_ftimwin = window * ones(size(cfg.foi)); % 1 s windows
-cfg.tapsmofrq = 1; % TODO: check why only one taper
-cfg.taper = 'dpss';
+
+if foi < 8.0 % for theta: morlet wavelets
+    cfg.method = 'wavelet';
+    cfg.width = 7;
+else % for gamma: multitaper
+    cfg.method='mtmconvol';
+    window = 1.0;
+    cfg.t_ftimwin = window * ones(size(cfg.foi)); % 1 s windows
+    cfg.tapsmofrq = 1; % TODO: check why only one taper
+    cfg.taper = 'dpss';
+end
+
 freq = ft_freqanalysis(cfg,data);
     
 % Compute ITPC from Fourier
