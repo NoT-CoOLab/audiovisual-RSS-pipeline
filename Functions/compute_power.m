@@ -33,7 +33,7 @@ end
 if foi < 8.0 % for theta: morlet wavelets
     cfg.method = 'wavelet';
     cfg.width = 7;
-    cfg.precison = 'single';  
+    cfg.precision = 'single';  
 else % for gamma: multitaper
     cfg.method = 'mtmconvol';
     window = 1.0;
@@ -41,7 +41,7 @@ else % for gamma: multitaper
     cfg.tapsmofrq = 1; % TODO: check why only one taper
     cfg.taper = 'dpss';
     cfg.pad = 'maxperlen';  % default
-    cfg.precison = 'single'; % save memory
+    cfg.precision = 'single'; % save memory
 end
 
 power = ft_freqanalysis(cfg, data);
