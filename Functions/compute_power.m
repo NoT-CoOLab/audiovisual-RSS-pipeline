@@ -41,7 +41,7 @@ else % for gamma: multitaper
     cfg.tapsmofrq = 1; % TODO: check why only one taper
     cfg.taper = 'dpss';
     cfg.pad = 'maxperlen';  % default
-    cfg.precison = 'single'; % save memory
+    cfg.precision = 'single'; % save memory
 end
 
 power = ft_freqanalysis(cfg, data);
@@ -52,7 +52,7 @@ power = ft_freqanalysis(cfg, data);
 if avg_time_freq==true
     % Average across time & frequency
     cfg = [];
-    cfg.latency     = [0.75 2.75]; % note: this precludes suubsequent baseline normalisation!
+    cfg.latency     = [0.75 2.75]; % note: this precludes subsequent baseline normalisation!
     cfg.avgovertime = 'yes';
     cfg.frequency   = [(foi-0.5) (foi+0.5)];
     cfg.avgoverfreq = 'yes';
