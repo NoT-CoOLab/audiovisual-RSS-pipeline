@@ -135,7 +135,7 @@ for s = subjects_to_process
                 cfg.layout    = defaults.lay.cfg.layout;
                 cfg.parameter = 'powspctrm';
                 cfg.xlim = [0.5 2.5];
-                cfg.ylim = [39 41];
+                cfg.ylim = [(foi-1) (foi+1)];
                 cfg.colormap = 'jet';
                 cfg.colorbar = 'yes';
     
