@@ -102,6 +102,6 @@ voxel_table = extract_unimodal_group_peak_voxels(paths, filenames, defaults, exc
 source_reconstruct_multimodal(paths, filenames, defaults, exceptions, stim_freq, voxel_table, subject_codes, []);
 
 % Backsort trials; then, visualize grand-average ERPs, phase distributions, and realigned accuracy trends
-...
+data_for_stats = backsort_trials_by_phase(paths, filenames, foi, subject_codes);
 
 

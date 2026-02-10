@@ -23,12 +23,12 @@ if strcmp(normalize, 'shuffle')
     % Check if the input is a power or ITPC struct
     output_type = check_if_power_or_itpc(power_or_itpc);
 
-    % Check if output was computed at trial or ERP level  (both valid)
-    if isfield(power_or_itpc, 'trialinfo') && (length(power_or_itpc.trialinfo) >1) % trial level
-        avg_trials = false; 
-    else 
-        avg_trials = true; % always the case for ITPC
-    end
+    % Check if output was computed at trial or ERP level (both valid)
+%     if isfield(power_or_itpc, 'trialinfo') && (length(power_or_itpc.trialinfo) >1) % trial level
+%         avg_trials = false; 
+%     else 
+%         avg_trials = true; % always the case for ITPC
+%     end
 
     % Check if values have been averaged across time and frequency
     if (length(power_or_itpc.time) > 1) || (length(power_or_itpc.freq) > 1) 

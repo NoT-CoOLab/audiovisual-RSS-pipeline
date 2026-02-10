@@ -36,7 +36,7 @@ data_for_stats = table();
 % To catch any errors
 subjects_failed = [];
 
-for i = numel(subject_codes)
+for i = 1:numel(subject_codes)
 
     try
 
@@ -229,28 +229,17 @@ for i = numel(subject_codes)
         source_vis_filt = ft_selectdata(cfg, source_vis_filt);
 
         % Bin 0
-        [ERP_aud_0, ERP_vis_0] = compute_ERP_source_bin(phase_diffs_all_trials_sorted, idx1, source_aud_filt, source_vis_filt);
+        [ERP_source.aud_0{i,1}, ERP_source.vis_0{i,1}] = compute_ERP_source_bin(phase_diffs_all_trials_sorted, idx1, source_aud_filt, source_vis_filt);
         % Bin 90
-        [ERP_aud_90, ERP_vis_90] = compute_ERP_source_bin(phase_diffs_all_trials_sorted, idx2, source_aud_filt, source_vis_filt);
+        [ERP_source.aud_90{i,1}, ERP_source.vis_90{i,1}] = compute_ERP_source_bin(phase_diffs_all_trials_sorted, idx2, source_aud_filt, source_vis_filt);
         % Bin 180
-        [ERP_aud_180, ERP_vis_180] = compute_ERP_source_bin(phase_diffs_all_trials_sorted, idx3, source_aud_filt, source_vis_filt);
+        [ERP_source.aud_180{i,1}, ERP_source.vis_180{i,1}] = compute_ERP_source_bin(phase_diffs_all_trials_sorted, idx3, source_aud_filt, source_vis_filt);
         % Bin 270
-        [ERP_aud_270, ERP_vis_270] = compute_ERP_source_bin(phase_diffs_all_trials_sorted, idx3, source_aud_filt, source_vis_filt);
-
-        % Store
-        ERP_source.aud_0{i,1} = ERP_aud_0;
-        ERP_source.aud_90{i,1} = ERP_aud_90;
-        ERP_source.aud_180{i,1} = ERP_aud_180;
-        ERP_source.aud_270{i,1} = ERP_aud_270;
-    
-        ERP_source.vis_0{i,1} = ERP_vis_0;
-        ERP_source.vis_90{i,1} = ERP_vis_90;
-        ERP_source.vis_180{i,1} = ERP_vis_180;
-        ERP_source.vis_270{i,1} = ERP_vis_270;
+        [ERP_source.aud_270{i,1}, ERP_source.vis_270{i,1}] = compute_ERP_source_bin(phase_diffs_all_trials_sorted, idx4, source_aud_filt, source_vis_filt);
 
 
     catch 
-        subjects_failed = [subjects_failed s];
+        subjects_failed = [subjects_failed subj_code];
     end
 end
 
@@ -270,12 +259,14 @@ end
 
 %% Calculate Grand Average ERPs
 
-% Clear from empty data and grand-average ERPs by ROI / bin
 conditions = fieldnames(ERP_source);
 for i=1:numel(conditions)
     cond = conditions{i};
 
+    % Clear from empty data (not handled by ft_timelockgrandaverage())
     ERP_source.(cond) = ERP_source.(cond)(~cellfun(@isempty, ERP_source.(cond)));
+
+    % Grand-average ERPs by ROI / bin
     if ~isempty(ERP_source.(conditions{i}))
         ERPs_GA.(cond) = ft_timelockgrandaverage([], ERP_source.(cond){:});
     else 
@@ -308,7 +299,7 @@ limits.zoom.x_start = 1;
 limits.zoom.x_end = 1.2;
 limits.zoom.y_start = -6.5;
 limits.zoom.y_end = 6.5;
-t0 = ERPs_GA.vis_90.time;
+t0 = ERP_source.vis_90{1,1}.time;
 
 % Open a full-screen figure
 fbin12=figure;
@@ -336,10 +327,9 @@ ax = gca; ax.FontSize = 16; ax.FontName = 'Arial';
 
 % Bin 90, time series ERP, full trial
 subplot(3,6,4:6);
-plot(t0, ERPs_GA.vis_90,'LineWidth',1,'Color', colors.vis), xlim(limits.fullERP.x), ylim(limits.fullERP.y), title('Phase bin 1');
+plot(t0, ERPs_GA.vis_90,'LineWidth',1,'Color', colors.vis), xlim(limits.fullERP.x), ylim(limits.fullERP.y), title('Phase bin 2');
 hold on;
 plot(t0, ERPs_GA.aud_90,'LineWidth',1,'Color', colors.aud), xlim(limits.fullERP.x), ylim(limits.fullERP.y)
-ylabel('Normalised Amplitude')
 ax = gca; ax.FontSize = 16; ax.FontName = 'Arial';
 fill([limits.zoom.x_start limits.zoom.x_start limits.zoom.x_end limits.zoom.x_end], ...
     [limits.zoom.y_start limits.zoom.y_end limits.zoom.y_end limits.zoom.y_start], ...
@@ -353,7 +343,7 @@ plot(t0, ERPs_GA.aud_90,'LineWidth',2,'Color', colors.aud), xlim([limits.zoom.x_
 xlabel('Time (s)')
 ax = gca; ax.FontSize = 16; ax.FontName = 'Arial';
 
-% signal circ plots
+% Circular histograms 
 subplot(3,6,14);
 circ_plot(phase_diff_0','hist',[],30,false,true,'linewidth',4,'color',colors.hist)
 ax = gca; ax.FontSize = 16; ax.FontName = 'Arial';
@@ -375,7 +365,7 @@ fbin34.OuterPosition=[0 0 1 1];
 
 % Bin 180, time series ERP, full trial
 subplot(3,6,1:3);
-plot(t0, ERPs_GA.vis_180,'LineWidth',1,'Color', colors.vis), xlim(limits.fullERP.x), ylim(limits.fullERP.y), title('Phase bin 1');
+plot(t0, ERPs_GA.vis_180,'LineWidth',1,'Color', colors.vis), xlim(limits.fullERP.x), ylim(limits.fullERP.y), title('Phase bin 3');
 hold on;
 plot(t0, ERPs_GA.aud_180,'LineWidth',1,'Color', colors.aud), xlim(limits.fullERP.x), ylim(limits.fullERP.y)
 ylabel('Normalised Amplitude')
@@ -394,10 +384,9 @@ ax = gca; ax.FontSize = 16; ax.FontName = 'Arial';
 
 % Bin 270, time series ERP, full trial
 subplot(3,6,4:6);
-plot(t0, ERPs_GA.vis_270,'LineWidth',1,'Color', colors.vis), xlim(limits.fullERP.x), ylim(limits.fullERP.y), title('Phase bin 1');
+plot(t0, ERPs_GA.vis_270,'LineWidth',1,'Color', colors.vis), xlim(limits.fullERP.x), ylim(limits.fullERP.y), title('Phase bin 4');
 hold on;
 plot(t0, ERPs_GA.aud_270,'LineWidth',1,'Color', colors.aud), xlim(limits.fullERP.x), ylim(limits.fullERP.y)
-ylabel('Normalised Amplitude')
 ax = gca; ax.FontSize = 16; ax.FontName = 'Arial';
 fill([limits.zoom.x_start limits.zoom.x_start limits.zoom.x_end limits.zoom.x_end], ...
     [limits.zoom.y_start limits.zoom.y_end limits.zoom.y_end limits.zoom.y_start], ...
@@ -411,7 +400,7 @@ plot(t0, ERPs_GA.aud_270,'LineWidth',2,'Color', colors.aud), xlim([limits.zoom.x
 xlabel('Time (s)')
 ax = gca; ax.FontSize = 16; ax.FontName = 'Arial';
 
-% signal circ plots
+% % Circular histograms 
 subplot(3,6,14);
 circ_plot(phase_diff_180','hist',[],30,false,true,'linewidth',4,'color',colors.hist)
 ax = gca; ax.FontSize = 16; ax.FontName = 'Arial';
@@ -474,7 +463,7 @@ saveas(gcf, [paths.outputs.multi_results '\trials-per-bin' fileExtFull '.jpg']);
 
 %% Plot: subject-wise recall accuracy (90° vs 270°)
 
-data = all_subj_accuracy(:,1:2);   
+data = all_subj_accuracy(:,1:2); % use columns 4:5 for normalized recall accuracy
 nSubj = size(data,1);
 
 figure('Name','SubjectwiseRecall');
