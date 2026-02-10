@@ -20,10 +20,11 @@
 clear; close
 
 % Define project-specific paths
-paths.code = '\\analyse7\Project0417\code_GitHub\audiovisual-RSS-pipeline\'; % contains this script and all functions called by it
-paths.data.raw = '\\analyse7\Project0417\raw\'; % one subfolder per subject, named sub-[subject code]; each with two subfolders, 'beh' and 'eeg'
-paths.data.derivative = '\\analyse7\Project0417\derivative_Laura\'; % one subfolder per subject, named sub-[subject code]; each with two subfolders, 'beh' and 'eeg'
-paths.outputs.all = '\\analyse7\Project0417\outputs_Laura'; % output subfolders will be created in this directory
+paths.project_folder = '\\analyse7\Project0417';
+paths.code = fullfile(paths.project_folder, 'code_GitHub', 'audiovisual-RSS-pipeline'); % contains this script and all functions called by it
+paths.data.raw = fullfile(paths.project_folder, 'raw'); % one subfolder per subject, named sub-[subject code]; each with two subfolders, 'beh' and 'eeg'
+paths.data.derivative = fullfile(paths.project_folder, 'derivative_Laura'); % one subfolder per subject, named sub-[subject code]; each with two subfolders, 'beh' and 'eeg'
+paths.outputs.all = fullfile(paths.project_folder,'outputs_Laura'); % output subfolders will be created in this directory
 paths.outputs.uni = fullfile(paths.outputs.all, '\unimodal\'); % for unimodal condition outputs
 paths.outputs.multi = fullfile(paths.outputs.all, '\multimodal\'); % for unimodal condition outputs
 
@@ -44,9 +45,9 @@ addpath(paths.circstats)
 % Load default Fieldtrip variables
 defaults.mri = load(fullfile(paths.fieldtrip.headmodel, 'standard_mri'), 'mri'); % MRI template, in mm
 defaults.vol = load(fullfile(paths.fieldtrip.headmodel, 'standard_bem'), 'vol'); % boundary element model, in mm
-defaults.grid = load("\\analyse7\Project0417\template\grid.mat");
+defaults.grid = load(fullfile(paths.project_folder, 'template','grid.mat'));
 cfg = []; cfg.layout='biosemi128'; defaults.lay = ft_prepare_layout(cfg, []); clearvars cfg;
-defaults.atlas = ft_read_atlas('\\analyse7\Project0417\template\ROI_MNI_V4.nii', 'format', 'aal', 'labelfile', '\\analyse7\Project0417\template\ROI_MNI_V4.txt');
+defaults.atlas = ft_read_atlas(fullfile(paths.project_folder,'template','atlas','aal','ROI_MNI_V4.nii'), 'format', 'aal', 'labelfile', fullfile(paths.project_folder,'template','atlas','aal','ROI_MNI_V4.txt'));
 
 % Ensure the main output folders exist
 [~] = setup_dir(paths.outputs.all, false); % false = without a subfolder labelled as today's date
