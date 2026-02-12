@@ -89,8 +89,13 @@ for s = subjects_to_process
             if isempty(trialcodes.uni.(cond))
                 cfg.trials = 'all'; % Use all trials if no specific code defined
                 fprintf('No trial code specified - using all %d trials\n', length(preproc_data.trial));
+            elseif isnumeric(preproc_data.trialinfo)
+                % If array: use column indexing
+                cfg.trials = preproc_data.trialinfo(:,1) == trialcodes.uni.(cond);
+                fprintf('Selected %d out of %d trials\n', sum(cfg.trials), length(cfg.trials));
             else
                 cfg.trials = find(cell2mat(cellfun(@(x) isequal(x.condition, trialcodes.uni.(cond)), preproc_data.trialinfo, 'UniformOutput', false)));
+                fprintf('Selected %d out of %d trials\n', sum(cfg.trials), length(cfg.trials));
             end
             preproc_data_cond = ft_selectdata(cfg, preproc_data);
 
