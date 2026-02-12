@@ -86,7 +86,12 @@ for s = subjects_to_process
 
             % Select data for the specified condition
             cfg = [];
-            cfg.trials = find(cell2mat(cellfun(@(x) isequal(x.condition, trialcodes.uni.(cond)), preproc_data.trialinfo, 'UniformOutput', false)));
+            if isempty(trialcodes.uni.(cond))
+                cfg.trials = 'all'; % Use all trials if no specific code defined
+                fprintf('No trial code specified - using all %d trials\n', length(preproc_data.trial));
+            else
+                cfg.trials = find(cell2mat(cellfun(@(x) isequal(x.condition, trialcodes.uni.(cond)), preproc_data.trialinfo, 'UniformOutput', false)));
+            end
             preproc_data_cond = ft_selectdata(cfg, preproc_data);
 
 
