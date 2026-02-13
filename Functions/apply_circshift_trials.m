@@ -15,7 +15,7 @@ function data_out = apply_circshift_trials(data_in, shifts_samp)
 %                 data backward (to the left).
 %
 % Outputs:
-%   data_out     - Same as data_in, but each trial matrix is circularly shifted.
+%   data_out     Same as data_in, but each trial matrix is circularly shifted.
 %
 % Example:
 %   shifts = randi([-50 50], numel(data_in.trial), 1);
@@ -26,3 +26,4 @@ function data_out = apply_circshift_trials(data_in, shifts_samp)
         data_out.trial{k} = circshift(data_in.trial{k}, [0 shifts_samp(k)]);
     end
 end
+
