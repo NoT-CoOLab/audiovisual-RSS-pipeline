@@ -40,9 +40,6 @@ end
 % To catch any errors
 subjects_failed = [];
 
-% Load default vol structure
-load(fullfile(paths.fieldtrip.headmodel, 'standard_bem'), 'vol'); 
-
 
 %% Loop through subjects
 
@@ -100,11 +97,11 @@ for s = subjects_to_process
 
         % Beamformer - left hemisphere
         subset_left = defaults.lay.pos(1:nr_channels,1)<=0;
-        [source_trials_aud_left, filters_aud_left] = beamformer(scd, scd_fil, elec_ft, grid_sl, vol, subset_left);
+        [source_trials_aud_left, filters_aud_left] = beamformer(scd, scd_fil, elec_ft, grid_sl, defaults.vol.vol, subset_left);
 
         % Beamformer - right hemisphere
         subset_right = defaults.lay.pos(1:nr_channels,1)>=0;
-        [source_trials_aud_right, filters_aud_right] = beamformer(scd, scd_fil, elec_ft, grid_sl, vol, subset_right);
+        [source_trials_aud_right, filters_aud_right] = beamformer(scd, scd_fil, elec_ft, grid_sl, defaults.vol.vol, subset_right);
 
         % Get reconstructed multimodal time-series data at the left aud ROI voxel
         cfg = [];
@@ -120,7 +117,7 @@ for s = subjects_to_process
         %% Reconstruct data at visual ROI
 
         % Beamformer - both hemispheres together
-        [source_trials_vis, filters_vis] = beamformer(preproc_data, preproc_data_fil, elec_ft, grid, vol, []);
+        [source_trials_vis, filters_vis] = beamformer(preproc_data, preproc_data_fil, elec_ft, grid, defaults.vol.vol, []);
     
         % Get reconstructed multimodal time-series data at the visual ROI voxel
         cfg = [];
@@ -187,9 +184,10 @@ for s = subjects_to_process
         % Save the plot
         saveas(f, [paths.outputs.multi_before_flip '\sub-' subj_code '_filters_before-flip.jpg']); % don't close this; needed for manual sign flip
 
-        % Plot the time series
-        plot_source_time_series(subj_code, foi, source_ROI_aud_left, source_ROI_aud_right, source_ROI_vis, 90, 'before realign');
-
+        % Plot the time series (only relevant for theta)
+        if foi < 8.0
+            plot_source_time_series(subj_code, foi, source_ROI_aud_left, source_ROI_aud_right, source_ROI_vis, 90, 'before realign');
+        end
 
         %% Manual sign flipping
 
@@ -215,7 +213,9 @@ for s = subjects_to_process
             source_ROI_vis.trial{j} = source_ROI_vis.trial{j}*flp_sign(3);
         end
 
-        
+        close all; 
+
+
         %% Replot after sign flip
 
         f = figure(Name='Filters AFTER flip');
@@ -242,11 +242,14 @@ for s = subjects_to_process
         % Save the plot
         saveas(f, [paths.outputs.multi_after_flip '\sub-' subj_code '_filters_after-flip.jpg']); % don't close this; needed for manual sign flip
 
-        % Plot the flipped time series
-        plot_source_time_series(subj_code, foi, source_ROI_aud_left, source_ROI_aud_right, source_ROI_vis, 90, 'after realign');
+        % Plot the flipped time series (only relevant for theta)
+        if foi < 8.0
+            plot_source_time_series(subj_code, foi, source_ROI_aud_left, source_ROI_aud_right, source_ROI_vis, 90, 'after realign');
+        end
 
         % Save the source-level, flipped data for each ROI
         save([paths_subj.derivative.eeg 'sub-' subj_code filenames.multi.source_ROIs], 'source_ROI_aud_left','source_ROI_aud_right', 'source_ROI_vis');
+        close(f);
 
     catch 
         subjects_failed = [subjects_failed s];

@@ -107,6 +107,7 @@ user_input.audR = input('Enter voxel index for AUDITORY RIGHT: ');
 voxel_table = table(user_input.vis, user_input.audL, user_input.audR, ...
         'VariableNames', {'Voxel_Visual', 'Voxel_Left', 'Voxel_Right'});
 writetable(voxel_table, fullfile(paths.outputs.uni, 'unimodal_peak_voxels_group.csv'));
+save(fullfile(paths.outputs.uni, 'unimodal_peak_voxels_group.mat'), 'voxel_table');
 
 
 % %% Plots: ITPC
