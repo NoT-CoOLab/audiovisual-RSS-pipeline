@@ -190,10 +190,7 @@ for s = subjects_to_process
         end
 
         %% Manual sign flipping
-
-        % Press ENTER to continue
-        input('\n\nPress ENTER to proceed to sign flipping\n')
-
+        
         % Pop-ups to ask user whether to flip or not
         flp_sign = ones(1,3); 
         choices = cell(1,3);

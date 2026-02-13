@@ -1,4 +1,4 @@
-function data_for_stats = backsort_trials_by_phase(paths, filenames, foi, subject_codes)
+function data_for_stats = backsort_trials_by_phase(paths, filenames, trialcodes, foi, subject_codes)
 % BACKSORT_TRIALS_BY_PHASE - Compute the true phase at the frequency of interest between the time series at the visual ROI
 % and auditory ROI for each trial and subject; reassign a phase bin based on this phase and store eeg & beh outputs for 
 % statistical analyses; plot group-level results
@@ -6,6 +6,7 @@ function data_for_stats = backsort_trials_by_phase(paths, filenames, foi, subjec
 % Inputs:
 %   paths (struct): Study-specific paths, including .data.derivative
 %   filenames (struct): Study-specific filenames, including .multi.source_ROIs
+%   trialcodes (struct): Study-specific numeric codes for the unimodal trial conditions, with one fieldname .uni.(cond) per condition
 %   foi (double): The frequency of interest, usually the stimulation frequency
 %   subject_codes (array of str): One string per subject code, for all study subjects
 %
@@ -133,12 +134,23 @@ for i = 1:numel(subject_codes)
         %% Compute trial-level power to add to output table
 
         % Get normalized evoked power at 40 Hz at the visual ROI per trial 
-        power_vis = compute_power(source_ROI_vis, foi, false, true); % not bandpass-filtered
-        power_vis_norm = normalize_output(source_ROI_vis, power_vis, foi, 'shuffle');
+        power_vis = compute_power(source_ROI_vis, foi, false, false); % not bandpass-filtered
+        power_vis_norm = normalize_output(source_ROI_vis, power_vis, foi, 'baseline');
 
         % Get normalized evoked power at 40 Hz at the auditory ROI per trial
-        power_aud = compute_power(source_ROI_aud, foi, false, true); % not bandpass-filtered
-        power_aud_norm = normalize_output(source_ROI_aud, power_aud, foi, 'shuffle');
+        power_aud = compute_power(source_ROI_aud, foi, false, false); % not bandpass-filtered
+        power_aud_norm = normalize_output(source_ROI_aud, power_aud, foi, 'baseline');
+
+        % Average across time & frequency, if baseline normalization was chosen
+        if (length(power_vis_norm.time) > 1) || (length(power_vis_norm.freq) > 1) 
+            cfg = [];
+            cfg.latency     = [0.75 2.75]; 
+            cfg.avgovertime = 'yes';
+            cfg.frequency   = [(foi-0.5) (foi+0.5)];
+            cfg.avgoverfreq = 'yes';
+            power_vis_norm = ft_selectdata(cfg,power_vis_norm);
+            power_aud_norm = ft_selectdata(cfg,power_aud_norm);
+        end
 
         % Match trial numbers to power values (in case of any missing trials)
         nr_trials = length(power_vis_norm.trialinfo); % total number of sorted trials
@@ -202,7 +214,7 @@ for i = 1:numel(subject_codes)
         %% Output table per subject, added to group table
 
         table_subj = table( ...
-        repmat(subj_code, nr_trials, 1), ... % subject code
+        repmat(string(subj_code), nr_trials, 1), ... % subject code as a string to allow for non-numeric codes (e.g., "EXP01"); char not appropriate for 2-digit codes
         phase_diffs_all_trials_sorted(:,3), ...   % trialnum
         phase_diffs_all_trials_sorted(:,2), ...   % remembered (1/0)
         (phase_diffs_all_trials_sorted(:,2) - mean(phase_diffs_all_trials_sorted(:,2)))./avg_std, ... % normalized accuracy
@@ -239,7 +251,7 @@ for i = 1:numel(subject_codes)
 
 
     catch 
-        subjects_failed = [subjects_failed subj_code];
+        subjects_failed = [subjects_failed string(subj_code)];
     end
 end
 
