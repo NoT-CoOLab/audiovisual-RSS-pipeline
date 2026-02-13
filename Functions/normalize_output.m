@@ -84,7 +84,7 @@ if strcmp(normalize, 'shuffle')
 
 elseif strcmp(normalize, 'baseline') 
     cfg = [];
-    cfg.baseline     = [-1 0];  
+    cfg.baseline     = [-2 0];  
     cfg.baselinetype = 'relchange'; % relative change from baseline: data - baseline ./ baseline         
 
     % Check if the baseline exists

@@ -208,8 +208,22 @@ for s = subjects_to_process
             [source_trials, ~] = beamformer(data_for_lcmv, [], elec, grid, defaults.vol.vol, []);
 
             % Compute power at source level (trial-level, avg of time & freq) and normalize it by shuffled data
-            power_source = compute_power(source_trials, foi, true, true);
-            power_source_norm = normalize_output(source_trials, power_source, foi, 'shuffle'); % ep_sound_diff
+%             power_source = compute_power(source_trials, foi, true, true);
+%             power_source_norm = normalize_output(source_trials, power_source, foi, 'shuffle'); % ep_sound_diff
+
+            % Alternative (WIP): Compute power at source level (trial-level, avg of time & freq) and normalize it by the baseline
+            power_source = compute_power(source_trials, foi, true, false);
+            power_source_norm = normalize_output([], power_source, foi, 'baseline');
+
+            % Average across time & frequency, if baseline normalization was chosen
+            if (length(power_source_norm.time) > 1) || (length(power_source_norm.freq) > 1) 
+                cfg = [];
+                cfg.latency     = [0.75 2.75]; 
+                cfg.avgovertime = 'yes';
+                cfg.frequency   = [(foi-0.5) (foi+0.5)];
+                cfg.avgoverfreq = 'yes';
+                power_source_norm = ft_selectdata(cfg,power_source_norm);
+            end
 
             % Store normalized power estimated at all sources
             save([paths_subj.derivative.eeg 'sub-' subj_code '_' cond filenames.uni.source_power], 'power_source_norm');
