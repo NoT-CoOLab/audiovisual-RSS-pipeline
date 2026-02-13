@@ -72,7 +72,7 @@ for s = subjects_to_process
 
         %% Bandpass-filter the data in case of a gamma-band stimulation frequency
         % TODO: @Ele, what's your approach for theta? with/without bandpass filter and if so, which bandwidth?
-
+        % from ELE: What’s your take on this, @Danying?
         if foi > 30
             half_bandwith_Hz = 17.5;
             cfg = [];
