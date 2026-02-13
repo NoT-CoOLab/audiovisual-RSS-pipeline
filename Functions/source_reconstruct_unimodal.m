@@ -79,9 +79,11 @@ for s = subjects_to_process
             cond = conditions{i,1}; % condition abbreviation as char
 
             % Handle exception: no data available for a given subject in a given condition
-            if any(strcmp(cond, fieldnames(exceptions.conditions.uni))) && any(strcmp(subj_code, exceptions.conditions.uni.(cond)(:,1)))
-                fprintf('\nEXCEPTION - subj %s: skipping unimodal %s condition\n', subj_code, cond);
-                continue
+            if any(strcmp(cond, fieldnames(exceptions.conditions.uni))) && ~isempty(exceptions.conditions.uni.(cond))
+                if any(strcmp(subj_code, exceptions.conditions.uni.(cond)(:)))
+                    fprintf('\nEXCEPTION - subj %s: skipping unimodal %s condition\n', subj_code, cond);
+                    continue
+                end
             end
 
             % Select data for the specified condition
