@@ -47,7 +47,7 @@ defaults.mri = load(fullfile(paths.fieldtrip.headmodel, 'standard_mri'), 'mri');
 defaults.vol = load(fullfile(paths.fieldtrip.headmodel, 'standard_bem'), 'vol'); % boundary element model, in mm
 defaults.grid = load(fullfile(paths.project_folder, 'template','grid.mat'));
 cfg = []; cfg.layout='biosemi128'; defaults.lay = ft_prepare_layout(cfg, []); clearvars cfg;
-defaults.atlas = ft_read_atlas(fullfile(paths.project_folder,'template','atlas','aal','ROI_MNI_V4.nii'), 'format', 'aal', 'labelfile', fullfile(paths.project_folder,'template','atlas','aal','ROI_MNI_V4.txt'));
+defaults.atlas = ft_read_atlas(fullfile(paths.project_folder,'template','ROI_MNI_V4.nii'), 'format', 'aal', 'labelfile', fullfile(paths.project_folder,'template','ROI_MNI_V4.txt'));
 
 % Ensure the main output folders exist
 [~] = setup_dir(paths.outputs.all, false); % false = without a subfolder labelled as today's date

@@ -16,14 +16,14 @@ function power = compute_power(data, foi, avg_trials, avg_time_freq)
 % If the evoked power should be computed for the ERP, timelock the data first
 if avg_trials==true
     cfg = [];
-    cfg.latency = [-1 4];
+    cfg.latency = [-2 4];
     data = ft_timelockanalysis(cfg, data);
 end
 
 % Define times and frequencies of interest
 cfg = [];
 cfg.output = 'pow';
-cfg.toi = -1:0.05:4;
+cfg.toi = -2:0.05:4;
 cfg.foi = (foi-1):0.5:(foi+1);
 
 if avg_trials==false
