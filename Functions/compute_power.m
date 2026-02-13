@@ -33,7 +33,7 @@ end
 if foi < 8.0 % for theta: morlet wavelets
     cfg.method = 'wavelet';
     cfg.width = 7;
-    cfg.precison = 'single';  
+    cfg.precision = 'single';  
 else % for gamma: multitaper
     cfg.method = 'mtmconvol';
     window = 1.0;

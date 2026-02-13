@@ -86,88 +86,114 @@ for s = subjects_to_process
 
             % Select data for the specified condition
             cfg = [];
-            cfg.trials = find(cell2mat(cellfun(@(x) isequal(x.condition, trialcodes.uni.(cond)), preproc_data.trialinfo, 'UniformOutput', false)));
+            if isempty(trialcodes.uni.(cond))
+                cfg.trials = 'all'; % Use all trials if no specific code defined
+                fprintf('No trial code specified - using all %d trials\n', length(preproc_data.trial));
+            elseif isnumeric(preproc_data.trialinfo)
+                % If array: use column indexing
+                cfg.trials = preproc_data.trialinfo(:,1) == trialcodes.uni.(cond);
+                fprintf('Selected %d out of %d trials\n', sum(cfg.trials), length(cfg.trials));
+            else
+                cfg.trials = find(cell2mat(cellfun(@(x) isequal(x.condition, trialcodes.uni.(cond)), preproc_data.trialinfo, 'UniformOutput', false)));
+                fprintf('Selected %d out of %d trials\n', sum(cfg.trials), length(cfg.trials));
+            end
             preproc_data_cond = ft_selectdata(cfg, preproc_data);
 
 
             %% Auditory only
     
             if strcmp(cond, 'aud')
-    
-                %% Scalp Current Density transformation
-    
-                % Laplacian transformation of the sensor-level EEG data
-                cfg = [];
-                cfg.method = 'finite'; % was finite before, but Murzin uses splline
-                cfg.elec = elec_ft;
-                scd = ft_scalpcurrentdensity(cfg, preproc_data_cond);
-    
-                % Make sure elec fields are consistent 
-                scd.elec.elecpos = scd.elec.chanpos; % DO NOT trim scdsound.elec.tra and DO NOT rescale it.
-    
-                % Laplacian transformation of the source leadfields
-                grid_sl = grid;
-                [grid_sl.leadfield, elec_scd] = lf_apply_scd(grid, scd.elec, elec_ft); 
-                scd = rmfield(scd, 'elec'); % will be set in beamformer()
 
-                % Save
-                save([paths_subj.derivative.eeg 'sub-' subj_code filenames.leadfield_sl], 'grid_sl');
-    
-    
-                %% Plot raw vs CSD
-    
-                % Get raw power and baseline-normalize it
-                power_raw = compute_power(preproc_data_cond, foi, true, false);
-                power_raw_norm = normalize_output([], power_raw, foi, 'baseline');
-    
-                % Get SCD-transformed power and baseline-normalize it
-                power_scd = compute_power(scd, foi, true, false);
-                power_scd_norm = normalize_output([], power_scd, foi, 'baseline');
-    
-                % Compute difference between them
-                cfg = [];
-                cfg.operation = 'subtract';
-                cfg.parameter = 'powspctrm';
-                power_diff = ft_math(cfg, power_raw_norm, power_scd_norm);
-    
-                % Topoplots
-                cfg = [];
-                cfg.layout    = defaults.lay.cfg.layout;
-                cfg.parameter = 'powspctrm';
-                cfg.xlim = [0.5 2.5];
-                cfg.ylim = [39 41];
-                cfg.colormap = 'jet';
-                cfg.colorbar = 'yes';
-    
-                f = figure;
-                f.Position = [100 100 1500 700];
-    
-                ax1 = subplot(1,3,1);
-                title('Raw norm power');
-                cfg.figure = ax1;
-                ft_topoplotTFR(cfg, power_raw_norm);
-    
-                ax2 = subplot(1,3,2);
-                title('SCD norm power');
-                cfg.figure = ax2;
-                ft_topoplotTFR(cfg, power_scd_norm);
-    
-                ax3 = subplot(1,3,3);
-                title('Raw-SCD diff');
-                cfg.figure = ax3;
-                ft_topoplotTFR(cfg, power_diff);
-    
-                % Save the plot and close
-                saveas(f, [paths.outputs.uni_aud_scd '\sub-' subj_code '_aud_raw-scd.jpg']);  
-                close(f);
-    
-    
+                %% Scalp Current Density transformation
+
+                % Check if this step has already done
+                scd_file     = fullfile(paths_subj.derivative.eeg, [subj_code '_aud_scd.mat']);
+                grid_file    = fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield_sl '.mat']);
+                elec_file    = fullfile(paths_subj.derivative.eeg, [subj_code '_aud_elec_scd.mat']);
+
+                if exist(scd_file,'file') && exist(grid_file,'file') && exist(elec_file,'file')
+
+                    load(scd_file,  'scd');
+                    load(grid_file, 'grid_sl');
+                    load(elec_file, 'elec_scd');
+
+                    fprintf('Loaded cached SCD aud files\n');
+                else
+                    % Compute
+                    % Laplacian transformation of the sensor-level EEG data
+                    cfg = [];
+                    cfg.method = 'finite'; % was finite before, but Murzin uses splline
+                    cfg.elec = elec_ft;
+                    scd = ft_scalpcurrentdensity(cfg, preproc_data_cond);
+
+                    % Make sure elec fields are consistent
+                    scd.elec.elecpos = scd.elec.chanpos; % DO NOT trim scdsound.elec.tra and DO NOT rescale it.
+
+                    % Laplacian transformation of the source leadfields
+                    grid_sl = grid;
+                    [grid_sl.leadfield, elec_scd] = lf_apply_scd(grid, scd.elec, elec_ft);
+                    scd = rmfield(scd, 'elec'); % will be set in beamformer()
+
+                    % Save
+                    save(grid_file, 'grid_sl', '-v7.3');
+                    save(scd_file,  'scd', '-v7.3');
+                    save(elec_file, 'elec_scd', '-v7.3');
+
+                    %% Plot raw vs CSD
+
+                    % Get raw power and baseline-normalize it
+                    power_raw = compute_power(preproc_data_cond, foi, true, false);
+                    power_raw_norm = normalize_output([], power_raw, foi, 'baseline');
+
+                    % Get SCD-transformed power and baseline-normalize it
+                    power_scd = compute_power(scd, foi, true, false);
+                    power_scd_norm = normalize_output([], power_scd, foi, 'baseline');
+
+                    % Compute difference between them
+                    cfg = [];
+                    cfg.operation = 'subtract';
+                    cfg.parameter = 'powspctrm';
+                    power_diff = ft_math(cfg, power_raw_norm, power_scd_norm);
+
+                    % Topoplots
+                    cfg = [];
+                    cfg.layout    = defaults.lay.cfg.layout;
+                    cfg.parameter = 'powspctrm';
+                    cfg.xlim = [0.5 2.5];
+                    cfg.ylim = [(foi-1) (foi+1)];
+                    cfg.colormap = 'jet';
+                    cfg.colorbar = 'yes';
+
+                    f = figure;
+                    f.Position = [100 100 1500 700];
+
+                    ax1 = subplot(1,3,1);
+                    title('Raw norm power');
+                    cfg.figure = ax1;
+                    ft_topoplotTFR(cfg, power_raw_norm);
+
+                    ax2 = subplot(1,3,2);
+                    title('SCD norm power');
+                    cfg.figure = ax2;
+                    ft_topoplotTFR(cfg, power_scd_norm);
+
+                    ax3 = subplot(1,3,3);
+                    title('Raw-SCD diff');
+                    cfg.figure = ax3;
+                    ft_topoplotTFR(cfg, power_diff);
+
+                    % Save the plot and close
+                    saveas(f, fullfile(paths.outputs.uni_aud_scd ,[subj_code '_aud_raw-scd.jpg']));
+                    close(f);
+
+                end
+
                 %%  Select data for the beamformer
-    
+
                 data_for_lcmv = scd; % the scd-transformed data
                 elec = elec_scd; % the matching elec struct
                 grid = grid_sl; % the laplacian-transformed leadfield
-    
+
             else
                 data_for_lcmv = preproc_data_cond; % the data without scd-transformation
                 elec = elec_ft; % unmodified elec struct
