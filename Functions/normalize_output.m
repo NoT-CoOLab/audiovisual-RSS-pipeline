@@ -7,6 +7,7 @@ function output_norm = normalize_output(data_trials, power_or_itpc, foi, normali
 %   power_or_itpc (struct): Output of either compute_power() or compute_itpc()
 %   foi (double): Frequency of interest, usually the stimulation frequency 
 %   normalize (ch): Either 'baseline' for baseline normalization or 'shuffle' for a permuted randomized normalization
+%   normalize (ch): 'baseline' for baseline normalization; 'shuffle' for a permuted randomized normalization; 'balanced' for a deterministic balanced jitter across trials
 %
 % Outputs:
 %   output_norm (struct): Same structure as power_or_itpc but with normalized itpc or power values
