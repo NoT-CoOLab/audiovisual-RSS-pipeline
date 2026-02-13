@@ -95,7 +95,7 @@ for s = subjects_to_process
                 fprintf('Selected %d out of %d trials\n', sum(cfg.trials), length(cfg.trials));
             else
                 cfg.trials = find(cell2mat(cellfun(@(x) isequal(x.condition, trialcodes.uni.(cond)), preproc_data.trialinfo, 'UniformOutput', false)));
-                fprintf('Selected %d out of %d trials\n', sum(cfg.trials), length(cfg.trials));
+                fprintf('Selected %d out of %d trials\n', length(cfg.trials), length(preproc_data.trialinfo));
             end
             preproc_data_cond = ft_selectdata(cfg, preproc_data);
 
