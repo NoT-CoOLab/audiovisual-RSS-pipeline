@@ -191,12 +191,13 @@ for s = subjects_to_process
                 %%  Select data for the beamformer
 
                 data_for_lcmv = scd; % the scd-transformed data
-                elec = elec_scd; % the matching elec struct
-                grid = grid_sl; % the laplacian-transformed leadfield
-
+                elec_for_lcmv = elec_scd; % the matching elec struct
+                grid_for_lcmv = grid_sl; % the laplacian-transformed leadfield
+    
             else
                 data_for_lcmv = preproc_data_cond; % the data without scd-transformation
-                elec = elec_ft; % unmodified elec struct
+                elec_for_lcmv = elec_ft; % unmodified elec struct
+                grid_for_lcmv = grid; % not LCD-transformed
             end
     
     
@@ -205,7 +206,7 @@ for s = subjects_to_process
             % Estimate time series at source level using a beamformer
             % Using default vol structure -> it's the same for all subjects, as it accompanies the default MRI;
             % It's in mm, which is already the unit used in the beamformer
-            [source_trials, ~] = beamformer(data_for_lcmv, [], elec, grid, defaults.vol.vol, []);
+            [source_trials, ~] = beamformer(data_for_lcmv, [], elec_for_lcmv, grid_for_lcmv, defaults.vol.vol, []);
 
             % Compute power at source level (trial-level, avg of time & freq) and normalize it by shuffled data
 %             power_source = compute_power(source_trials, foi, true, true);
@@ -244,7 +245,7 @@ for s = subjects_to_process
                 %% Plot 1: whole brain
 
                 % Prepare data for plots
-                [data_for_voxel_plot, data_for_mri_plot] = prepare_source_plots(power_source_norm, defaults, grid);
+                [data_for_voxel_plot, data_for_mri_plot] = prepare_source_plots(power_source_norm, defaults, grid_for_lcmv);
 
                 % Plot
                 plot_peak_voxel(data_for_mri_plot, defaults);
@@ -254,19 +255,21 @@ for s = subjects_to_process
 
                 %% Plot 2: peak voxel(s)
 
+                data_to_plot = [];
+
                 % Auditory only: split hemispheres
                 if strcmp(cond, 'aud')
                     % left hemisphere only (x <= 0)
                     source_left = data_for_voxel_plot;
-                    source_left.powspctrm = nan(size(grid.pos,1),1,'single');
-                    source_left.powspctrm(grid.inside & grid.pos(:,1)<=0) = ...
-                        power_source_norm.powspctrm(grid.pos(grid.inside,1)<=0);
+                    source_left.powspctrm = nan(size(grid_for_lcmv.pos,1),1,'single');
+                    source_left.powspctrm(grid_for_lcmv.inside & grid_for_lcmv.pos(:,1)<=0) = ...
+                        power_source_norm.powspctrm(grid_for_lcmv.pos(grid_for_lcmv.inside,1)<=0);
                 
                     % right hemisphere only (x >= 0)
                     source_right = data_for_voxel_plot;
-                    source_right.powspctrm = nan(size(grid.pos,1),1,'single');
-                    source_right.powspctrm(grid.inside & grid.pos(:,1)>=0) = ...
-                        power_source_norm.powspctrm(grid.pos(grid.inside,1)>=0);
+                    source_right.powspctrm = nan(size(grid_for_lcmv.pos,1),1,'single');
+                    source_right.powspctrm(grid_for_lcmv.inside & grid_for_lcmv.pos(:,1)>=0) = ...
+                        power_source_norm.powspctrm(grid_for_lcmv.pos(grid_for_lcmv.inside,1)>=0);
 
                     data_to_plot.aud_left = source_left;
                     data_to_plot.aud_right = source_right;
