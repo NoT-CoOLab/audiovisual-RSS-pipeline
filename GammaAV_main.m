@@ -28,6 +28,9 @@ paths.outputs.all = fullfile(paths.project_folder,'outputs_Laura'); % output sub
 paths.outputs.uni = fullfile(paths.outputs.all, '\unimodal\'); % for unimodal condition outputs
 paths.outputs.multi = fullfile(paths.outputs.all, '\multimodal\'); % for unimodal condition outputs
 
+%% ADD: If there is no derivative or output yet, then let the script create these directories
+%% ADD: If we want to keep it all in BIDS, we should name it rawData and preprocData instead of raw and derivative
+
 % Start with default MATLAB paths to avoid the unintended use of unrelated functions
 restoredefaultpath; % this removes all custom paths added by the user
 
@@ -36,7 +39,7 @@ addpath(genpath(paths.code));
 
 % Initialize Fieldtrip
 paths.fieldtrip.base = setup_fieldtrip;
-paths.fieldtrip.headmodel = fullfile(paths.fieldtrip.base, 'template', 'headmodel\'); % default headmodel, in the absence of subject MRI scans
+paths.fieldtrip.headmodel = fullfile(paths.fieldtrip.base, 'template', 'headmodel'); % default headmodel, in the absence of subject MRI scans
 
 % Add Circular Stats toolbox to path
 paths.circstats = 'C:\Users\lauraha\AppData\Roaming\MathWorks\MATLAB Add-Ons\Collections\Circular Statistics Toolbox (Directional Statistics)';
