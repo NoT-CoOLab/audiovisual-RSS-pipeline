@@ -210,11 +210,7 @@ for s = subjects_to_process
             % It's in mm, which is already the unit used in the beamformer
             [source_trials, ~] = beamformer(data_for_lcmv, [], elec_for_lcmv, grid_for_lcmv, defaults.vol.vol, []);
 
-            % Compute power at source level (trial-level, avg of time & freq) and normalize it by shuffled data
-%             power_source = compute_power(source_trials, foi, true, true);
-%             power_source_norm = normalize_output(source_trials, power_source, foi, 'shuffle'); % ep_sound_diff
-
-            % Alternative (WIP): Compute power at source level (trial-level, avg of time & freq) and normalize it by the baseline
+            % Compute power at source level (trial-level, avg of time & freq) and normalize it by the baseline
             power_source = compute_power(source_trials, foi, true, false);
             power_source_norm = normalize_output([], power_source, foi, 'baseline');
 
