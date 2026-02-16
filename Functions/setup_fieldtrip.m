@@ -30,6 +30,7 @@ function ft_dir = setup_fieldtrip()
 
         % Re-add functions path
         addpath(fullfile('\\analyse7\project0417\code_GitHub\GammaAV\Code\Analysis\Functions'))
+        %% ADD: This is still hardcoded and needs editing
 
         fprintf('✅ FieldTrip initialized from: %s\n', ft_dir);
     else
