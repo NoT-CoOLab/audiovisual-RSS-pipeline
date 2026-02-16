@@ -223,6 +223,7 @@ for s = subjects_to_process
 
             % Store normalized power estimated at all sources
             save([paths_subj.derivative.eeg 'sub-' subj_code '_' cond filenames.uni.source_power], 'power_source_norm');
+            
 
             % NOTE: computing the ITPC takes longer than power; comment this part out if irrelevant to your analyses
             % Compute ITPC at source level (trial-level, avg of time & freq) and normalize it by shuffled data
