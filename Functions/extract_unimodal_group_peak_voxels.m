@@ -5,7 +5,7 @@ function voxel_table = extract_unimodal_group_peak_voxels(paths, filenames, defa
 % Inputs: 
 %   paths (struct): Study-specific paths, including .data, .outputs
 %   filenames (struct): Study-specific filenames, including .leadfield, .uni
-%   defaults (struct): Default Fieldtrip variables including .vol, .atlas
+%   defaults (struct): Default project parameters including .atlas, .mri
 %   exceptions (struct): Study-specific exceptions, including .conditions 
 %   subject_codes (array of str): One string per subject code, for all study subjects
 %

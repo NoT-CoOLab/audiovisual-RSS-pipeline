@@ -14,7 +14,7 @@
 %   - Backsorting trials based on their true phases (Δ audio-visual)
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-%% Setup 
+%% Setup paths
 
 % Start with a clean environment
 clear; close
@@ -45,6 +45,14 @@ paths.fieldtrip.headmodel = fullfile(paths.fieldtrip.base, 'template', 'headmode
 paths.circstats = 'C:\Users\lauraha\AppData\Roaming\MathWorks\MATLAB Add-Ons\Collections\Circular Statistics Toolbox (Directional Statistics)';
 addpath(paths.circstats)
 
+% Ensure the main output folders exist
+[~] = setup_dir(paths.outputs.all, false); % false = without a subfolder labelled as today's date
+[~] = setup_dir(paths.outputs.uni, false);
+[~] = setup_dir(paths.outputs.multi, false);
+
+
+%% Setup defaults
+
 % Load default Fieldtrip variables
 defaults.mri = load(fullfile(paths.fieldtrip.headmodel, 'standard_mri'), 'mri'); % MRI template, in mm
 defaults.vol = load(fullfile(paths.fieldtrip.headmodel, 'standard_bem'), 'vol'); % boundary element model, in mm
@@ -52,10 +60,30 @@ defaults.grid = load(fullfile(paths.project_folder, 'template','grid.mat'));
 cfg = []; cfg.layout='biosemi128'; defaults.lay = ft_prepare_layout(cfg, []); clearvars cfg;
 defaults.atlas = ft_read_atlas(fullfile(paths.project_folder,'template','ROI_MNI_V4.nii'), 'format', 'aal', 'labelfile', fullfile(paths.project_folder,'template','ROI_MNI_V4.txt'));
 
-% Ensure the main output folders exist
-[~] = setup_dir(paths.outputs.all, false); % false = without a subfolder labelled as today's date
-[~] = setup_dir(paths.outputs.uni, false);
-[~] = setup_dir(paths.outputs.multi, false);
+% Define fiducials as MRI coordinates
+% Note: use ft_sourceplot([], defaults.mri.mri) to check the positions yourself (click on the fiducial points)
+% As long as these values are used consistently, it's fine, because we're realigning the electrodes interactively based on the
+% fiducials anyway. This is just a first approximation. I (LH) did not find standard Fieldtrip values for this  
+defaults.vox.nas   = [92 210 35];     
+defaults.vox.lpa   = [9 112 26];     
+defaults.vox.rpa   = [175 112 26];    
+defaults.vox.trans = defaults.mri.mri.transform;   % mri transformation matrix
+
+% Define default times (in s) and frequencies (in Hz) of interest for this study
+defaults.foi = 40.0; % frequency of interest = frequency of stimulation in Hz
+defaults.foi_band = [(defaults.foi -0.5) (defaults.foi +0.5)]; % frequency of interest as a broader band to average over
+defaults.toi_band = [0.75 2.75]; % timeband of interest within a trial duration, post-stim-onset, in s
+defaults.trial_buffered = [-1 4]; % timeband in s including the full trial and pre-trial + post-trial buffers without stimulation
+defaults.lcmv_bandpass_freqs = [(defaults.foi -17.5) (defaults.foi +17.5)]; % lower and upper frequency limits for the bandpass filter to be applied before the LCMV beamformer for multimodal data
+defaults.backsort_bandpass_freqs = [(defaults.foi-2.5) (defaults.foi+2.5)]; % lower and upper frequency limits for the bandpass filter to be applied before conversion of source-level multimodal data to Hilbert angles
+
+% Define permutation parameters
+defaults.seed = 0; % default seed for reproducibility (an arbitrary number)
+defaults.nperm_beh_std = 100; % number of permutations to compute the standard deviation of accuracy values across bins
+defaults.alpha = 0.05; % standard threshold for statistical significance (e.g., for Rayleigh tests)
+
+
+%% Setup filenames 
 
 % Define filenames used for all subjects
 filenames.digitize = '_elec_pos_trim.pos'; % obtained from Polhemus
@@ -68,6 +96,9 @@ filenames.elec_aligned = '_elec_ft'; % output of create_subject_headmodels()
 filenames.leadfield = '_grid'; % output of create_subject_headmodels()
 filenames.leadfield_sl = '_grid_sl_finite'; % output of source_reconstruct_unimodal()
 
+
+%% Setup trial & subject codes
+
 % Define trial codes matching those in the data structure field 'trialinfo'
 trialcodes.uni.aud = 1;
 trialcodes.uni.vis = 2;
@@ -78,8 +109,8 @@ trialcodes.beh.incorrect = 0;
 % Define subject codes as strings (not char, else they merge into one string)
 subject_codes = string(1:24); % e.g. ["101","102","103"...], or ["con1","con2","exp1"...]
 
-% Define experimental stimulation frequency
-stim_freq = 40.0; % float
+
+%% Define any exceptions
 
 % Mark exceptions (leave the sub-structures empty if no exceptions occurred)
 exceptions.digitize = {}; % subjects for whom any electrodes were wrongly digitized 
@@ -97,15 +128,15 @@ exceptions.conditions.uni.aud = {};
 create_subject_headmodels(paths, filenames, defaults, exceptions, subject_codes, []);
 
 % Source-reconstruct unimodal data (passive - can run in the background)
-source_reconstruct_unimodal(paths, filenames, defaults, exceptions, trialcodes, stim_freq, subject_codes, [], []);
+source_reconstruct_unimodal(paths, filenames, defaults, exceptions, trialcodes, subject_codes, [], []);
 
 % Get group-level voxels (interactive user input required)
 voxel_table = extract_unimodal_group_peak_voxels(paths, filenames, defaults, exceptions, subject_codes);
 
 % Source-reconstruct multimodal data and apply sign flipping (interactive user input required)
-source_reconstruct_multimodal(paths, filenames, defaults, exceptions, stim_freq, voxel_table, [], []);
+source_reconstruct_multimodal(paths, filenames, defaults, exceptions, voxel_table, [], []);
 
 % Backsort trials; then, visualize grand-average ERPs, phase distributions, and realigned accuracy trends
-data_for_stats = backsort_trials_by_phase(paths, filenames, trialcodes, stim_freq, subject_codes);
+data_for_stats = backsort_trials_by_phase(paths, filenames, defaults, trialcodes, subject_codes);
 
 

@@ -1,4 +1,4 @@
-function source_reconstruct_multimodal(paths, filenames, defaults, exceptions, foi, voxel_table, subject_codes, subset)
+function source_reconstruct_multimodal(paths, filenames, defaults, exceptions, voxel_table, subject_codes, subset)
 % SOURCE_RECONSTRUCT_MULTIMODAL - Reconstruct multimodal data at the source level
 % This loads data from create_subject_headmodels() and extract_unimodal_group_peak_voxels()
 % to reconstruct multimodal encoding data at the three source ROIs (auditory left/right and visual).
@@ -8,9 +8,8 @@ function source_reconstruct_multimodal(paths, filenames, defaults, exceptions, f
 % Inputs:
 %   paths (struct): Study-specific paths, including .fieldtrip.headmodel, .data.derivative
 %   filenames (struct): Study-specific filenames, including .elec_aligned, .leadfield, .leasfield_sl, .multi.preproc, .multi.source_ROIs
-%   defaults (struct): Default Fieldtrip variables including .lay
+%   defaults (struct): Default project parameters including .foi, .lcmv_bandpass_freqs, .lay, .vol
 %   exceptions (struct): Study-specific exceptions, including .digitize
-%   foi (double): The frequency of interest, usually the stimulation frequency
 %   voxel_table (table): Output of extract_unimodal_group_peak_voxels()
 %   subject_codes (array of str): One string per subject code, for all study subjects
 %   subset (array of str): One string per subject code, for a subset of subjects to analyse. If empty, defaults to subject_codes
@@ -73,11 +72,10 @@ for s = subjects_to_process
         %% Bandpass-filter the data in case of a gamma-band stimulation frequency
         % TODO: @Ele, what's your approach for theta? with/without bandpass filter and if so, which bandwidth?
         % from ELE: What’s your take on this, @Danying?
-        if foi > 30
-            half_bandwith_Hz = 17.5;
+        if defaults.foi > 30
             cfg = [];
             cfg.bpfilter = 'yes';
-            cfg.bpfreq = [(foi-half_bandwith_Hz) (foi+half_bandwith_Hz)];
+            cfg.bpfreq = defaults.lcmv_bandpass_freqs;
             cfg.bpfilttype = 'fir';
             preproc_data_fil = ft_preprocessing(cfg,preproc_data);
         end
@@ -132,7 +130,7 @@ for s = subjects_to_process
             fil_dummy.label{i,1} = preproc_data.label{i};
         end
         fil_dummy.dimord = 'chan_freq_time';
-        fil_dummy.freq = foi;
+        fil_dummy.freq = defaults.foi;
         fil_dummy.time = 1.5;
 
         % Aud left
@@ -185,8 +183,8 @@ for s = subjects_to_process
         saveas(f, [paths.outputs.multi_before_flip '\sub-' subj_code '_filters_before-flip.jpg']); % don't close this; needed for manual sign flip
 
         % Plot the time series (only relevant for theta)
-        if foi < 8.0
-            plot_source_time_series(subj_code, foi, source_ROI_aud_left, source_ROI_aud_right, source_ROI_vis, 90, 'before realign');
+        if defaults.foi < 8.0
+            plot_source_time_series(subj_code, defaults.foi, source_ROI_aud_left, source_ROI_aud_right, source_ROI_vis, 90, 'before realign');
         end
 
         %% Manual sign flipping
@@ -240,13 +238,15 @@ for s = subjects_to_process
         saveas(f, [paths.outputs.multi_after_flip '\sub-' subj_code '_filters_after-flip.jpg']); % don't close this; needed for manual sign flip
 
         % Plot the flipped time series (only relevant for theta)
-        if foi < 8.0
-            plot_source_time_series(subj_code, foi, source_ROI_aud_left, source_ROI_aud_right, source_ROI_vis, 90, 'after realign');
+        if defaults.foi < 8.0
+            plot_source_time_series(subj_code, defaults.foi, source_ROI_aud_left, source_ROI_aud_right, source_ROI_vis, 90, 'after realign');
         end
 
         % Save the source-level, flipped data for each ROI
         save([paths_subj.derivative.eeg 'sub-' subj_code filenames.multi.source_ROIs], 'source_ROI_aud_left','source_ROI_aud_right', 'source_ROI_vis');
         close(f);
+
+    fprintf('\n✅ Subj %s processed successfully.\n', subj_code)
 
     catch 
         subjects_failed = [subjects_failed s];

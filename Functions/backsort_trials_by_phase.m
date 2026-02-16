@@ -1,4 +1,4 @@
-function data_for_stats = backsort_trials_by_phase(paths, filenames, trialcodes, foi, subject_codes)
+function data_for_stats = backsort_trials_by_phase(paths, filenames, defaults, trialcodes, subject_codes)
 % BACKSORT_TRIALS_BY_PHASE - Compute the true phase at the frequency of interest between the time series at the visual ROI
 % and auditory ROI for each trial and subject; reassign a phase bin based on this phase and store eeg & beh outputs for 
 % statistical analyses; plot group-level results
@@ -6,8 +6,8 @@ function data_for_stats = backsort_trials_by_phase(paths, filenames, trialcodes,
 % Inputs:
 %   paths (struct): Study-specific paths, including .data.derivative
 %   filenames (struct): Study-specific filenames, including .multi.source_ROIs
+%   defaults (struct): Default project variables, including .backsort_bandpass_freqs, .seed, .nperm_beh_std, .alpha
 %   trialcodes (struct): Study-specific numeric codes for the unimodal trial conditions, with one fieldname .uni.(cond) per condition
-%   foi (double): The frequency of interest, usually the stimulation frequency
 %   subject_codes (array of str): One string per subject code, for all study subjects
 %
 % Outputs:
@@ -55,7 +55,7 @@ for i = 1:numel(subject_codes)
         % Bandpass-filter the source level time series data
         cfg = [];
         cfg.bpfilter = 'yes';
-        cfg.bpfreq = [(foi-2.5) (foi+2.5)]; 
+        cfg.bpfreq = defaults.backsort_bandpass_freqs; 
         cfg.bpfilttype = 'fir'; 
         source_aud_filt = ft_preprocessing(cfg, source_ROI_aud);
         source_vis_filt = ft_preprocessing(cfg, source_ROI_vis);
@@ -82,9 +82,8 @@ for i = 1:numel(subject_codes)
         % Optional: reject trials that don't pass the Rayleigh test (no significant phase preference)
         % keep only significant trials (FDR-corrected) 
         if inputRay == "Yes"
-            alpha = 0.05;
             phase_diffs_all_trials(:,6) = mafdr(phase_diffs_all_trials(:,5), 'BHFDR', true); % this requires the bioinformatics toolbox
-            phase_diffs_all_trials = phase_diffs_all_trials(phase_diffs_all_trials(:,6) < alpha, :);
+            phase_diffs_all_trials = phase_diffs_all_trials(phase_diffs_all_trials(:,6) < defaults.alpha, :);
         else
             phase_diffs_all_trials(:,6) = missing;
         end
@@ -134,23 +133,16 @@ for i = 1:numel(subject_codes)
         %% Compute trial-level power to add to output table
 
         % Get normalized evoked power at 40 Hz at the visual ROI per trial 
-        power_vis = compute_power(source_ROI_vis, foi, false, false); % not bandpass-filtered
-        power_vis_norm = normalize_output(source_ROI_vis, power_vis, foi, 'baseline');
+        power_vis = compute_power(source_ROI_vis, defaults.foi, false, false); % not bandpass-filtered
+        power_vis_norm = normalize_output(source_ROI_vis, power_vis, defaults.foi, 'baseline');
 
         % Get normalized evoked power at 40 Hz at the auditory ROI per trial
-        power_aud = compute_power(source_ROI_aud, foi, false, false); % not bandpass-filtered
-        power_aud_norm = normalize_output(source_ROI_aud, power_aud, foi, 'baseline');
+        power_aud = compute_power(source_ROI_aud, defaults.foi, false, false); % not bandpass-filtered
+        power_aud_norm = normalize_output(source_ROI_aud, power_aud, defaults.foi, 'baseline');
 
         % Average across time & frequency, if baseline normalization was chosen
-        if (length(power_vis_norm.time) > 1) || (length(power_vis_norm.freq) > 1) 
-            cfg = [];
-            cfg.latency     = [0.75 2.75]; 
-            cfg.avgovertime = 'yes';
-            cfg.frequency   = [(foi-0.5) (foi+0.5)];
-            cfg.avgoverfreq = 'yes';
-            power_vis_norm = ft_selectdata(cfg,power_vis_norm);
-            power_aud_norm = ft_selectdata(cfg,power_aud_norm);
-        end
+        power_vis_norm = average_time_freq(power_vis_norm, defaults.foi);
+        power_aud_norm = average_time_freq(power_aud_norm, defaults.foi);
 
         % Match trial numbers to power values (in case of any missing trials)
         nr_trials = length(power_vis_norm.trialinfo); % total number of sorted trials
@@ -180,9 +172,10 @@ for i = 1:numel(subject_codes)
         %% Compute permuted standard deviation of recall accuracy
 
         % Calculate standard deviation of the 4 phase bins, with trials in shuffled order
-        std_all = zeros(100,1);
-        seed = 0; rng(seed); % use a seed for replicability, and same random order for all subjects
-        for j = 1:100
+        nperm = defaults.nperm_beh_std;
+        std_all = zeros(nperm,1);
+        rng(defaults.seed); % use a seed for replicability, and same random order for all subjects
+        for j = 1:nperm
             newbin = randsample(1:nr_trials, nr_trials); 
             newidx1 = idx1;
             newidx2 = idx2;
@@ -236,7 +229,7 @@ for i = 1:numel(subject_codes)
 
         % Time of interest
         cfg = [];
-        cfg.latency = [-1 4];
+        cfg.latency = defaults.trial_buffered;
         source_aud_filt = ft_selectdata(cfg, source_aud_filt);
         source_vis_filt = ft_selectdata(cfg, source_vis_filt);
 

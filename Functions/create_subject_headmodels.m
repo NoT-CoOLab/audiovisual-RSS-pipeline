@@ -9,7 +9,7 @@ function create_subject_headmodels(paths, filenames, defaults, exceptions, subje
 % Inputs:
 %   paths (struct): Study-specific paths, including .fieldtrip.headmodel, .data.raw, .data.derivative
 %   filenames (struct): Study-specific filenames, including .digitize, .uni.preproc, .leadfield, .elec_aligned
-%   defaults (struct): Default Fieldtrip variables including .mri, .vol, .lay, .grid
+%   defaults (struct): Default project parameters including .vol, .lay, .grid, .vox
 %   exceptions (struct): Study-specific exceptions, including .digitize 
 %   subject_codes (array of str): One string per subject code, for all study subjects
 %   subset (array of str): One string per subject code, for a subset of subjects to analyse. If empty, defaults to subject_codes
@@ -21,16 +21,8 @@ function create_subject_headmodels(paths, filenames, defaults, exceptions, subje
 
 %% Prepare default Fieldtrip variables
 
-% Define the fiducial locations marked in the MRI and warp them onto the BEM
-% ft_sourceplot([], defaults.mri.mri) % use this to check the positions yourself (click on the fiducial points)
-% As long as these values are used consistently, it's fine, because we're realigning the electrodes interactively based on the
-% fiducials anyway. This is just a first approximation. I (LH) did not find standard Fieldtrip values for this  
-vox.nas   = [92 210 35];     % approximate nasion position, Same result by Viktor
-vox.lpa   = [9 112 26];      % approximate lpa position, Viktor: [7 104 16]
-vox.rpa   = [175 112 26];    % approximate rpa position, Viktor: [174 104 16]
-vox.trans = defaults.mri.mri.transform;   % mri transformation matrix
-
-% Warp fiducial locations onto the Boundary Element Model (BEM)
+% Warp fiducial locations marked in the MRI onto the Boundary Element Model (BEM)
+vox = defaults.vox;
 head.nas  = ft_warp_apply(vox.trans, vox.nas, 'homogenous'); % Nasion warped onto BEM
 head.lpa  = ft_warp_apply(vox.trans, vox.lpa, 'homogenous'); % LPA warped onto BEM
 head.rpa  = ft_warp_apply(vox.trans, vox.rpa, 'homogenous'); % RPA warped onto BEM
@@ -67,7 +59,7 @@ for s = subjects_to_process
     elec_cm = ft_read_sens(filename_subj_digitize); % this subject's digitized electrode structure, in cm
     elec_mm = ft_convert_units(elec_cm, 'mm'); % Match elec units to vol units
 
-    % Ensure elec labels match layout labels
+    % Ensure elec labels match layout labels (Note: this assumes a Biosemi 128-ch layout)
     elec_mm.label(1:128,1) = defaults.lay.label(1:128);
     elec_mm.label{129} = 'Nasion'; % compatibility
 
