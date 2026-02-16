@@ -38,7 +38,7 @@ restoredefaultpath; % this removes all custom paths added by the user
 addpath(genpath(paths.code));
 
 % Initialize Fieldtrip
-paths.fieldtrip.base = setup_fieldtrip(paths);
+paths.fieldtrip.base = setup_fieldtrip;
 paths.fieldtrip.headmodel = fullfile(paths.fieldtrip.base, 'template', 'headmodel'); % default headmodel, in the absence of subject MRI scans
 
 % Add Circular Stats toolbox to path
