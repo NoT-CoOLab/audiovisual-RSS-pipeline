@@ -12,7 +12,7 @@ function itpc = compute_itpc(data, foi, avg_time_freq)
 % Fourier coefficients for the full trial length & freq range
 cfg=[];
 cfg.output='fourier';
-cfg.toi= -1:0.05:4; %in seconds
+cfg.toi= -2:0.05:4; %in seconds
 cfg.foi= (foi-1):0.5:(foi+1);
 
 if foi < 8.0 % for theta: morlet wavelets
@@ -42,13 +42,7 @@ itpc.itpc=squeeze(abs(mean(phase_angle,1))); % TODO: check why mean and not sum
 %% Get a single value across time and frequency if desired
 
 if avg_time_freq==true
-    % Average across time & frequency
-    cfg = [];
-    cfg.latency     = [0.75 2.75];
-    cfg.avgovertime = 'yes';
-    cfg.frequency   = [(foi-0.5) (foi+0.5)];
-    cfg.avgoverfreq = 'yes';
-    itpc = ft_selectdata(cfg,itpc);
+    itpc = average_time_freq(itpc, foi);
 end
 
 end

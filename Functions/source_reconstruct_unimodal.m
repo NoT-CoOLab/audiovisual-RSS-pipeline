@@ -219,43 +219,50 @@ for s = subjects_to_process
             power_source_norm = normalize_output([], power_source, foi, 'baseline');
 
             % Average across time & frequency, if baseline normalization was chosen
-            if (length(power_source_norm.time) > 1) || (length(power_source_norm.freq) > 1) 
-                cfg = [];
-                cfg.latency     = [0.75 2.75]; 
-                cfg.avgovertime = 'yes';
-                cfg.frequency   = [(foi-0.5) (foi+0.5)];
-                cfg.avgoverfreq = 'yes';
-                power_source_norm = ft_selectdata(cfg,power_source_norm);
-            end
+            power_source_norm = average_time_freq(power_source_norm, foi);
 
             % Store normalized power estimated at all sources
             save([paths_subj.derivative.eeg 'sub-' subj_code '_' cond filenames.uni.source_power], 'power_source_norm');
 
             % NOTE: computing the ITPC takes longer than power; comment this part out if irrelevant to your analyses
             % Compute ITPC at source level (trial-level, avg of time & freq) and normalize it by shuffled data
-%             itpc_source = compute_itpc(source_trials, foi, true);
-%             itpc_source_norm = normalize_output(source_trials, itpc_source, foi, 'shuffle');
-% 
-%             % Store normalized ITPC estimated at all sources
-%             save([paths_subj.derivative.eeg 'sub-' subj_code '_' cond filenames.uni.source_itpc], 'itpc_source_norm');
+            itpc_source = compute_itpc(source_trials, foi, false);
+            itpc_source_norm = normalize_output(source_trials, itpc_source, foi, 'baseline');
+
+            % Average across time & frequency, if baseline normalization was chosen
+            itpc_source_norm = average_time_freq(itpc_source_norm, foi);
+
+            % Store normalized ITPC estimated at all sources
+            save([paths_subj.derivative.eeg 'sub-' subj_code '_' cond filenames.uni.source_itpc], 'itpc_source_norm');
 
 
             %% Plots
 
             if (strcmp(cond, 'aud')) || (strcmp(cond, 'vis'))
 
-                %% Plot 1: whole brain
+                %% Plot: whole brain - itpc
+
+                % Prepare data for plots
+                [~, data_for_mri_plot_itpc] = prepare_source_plots(itpc_source_norm, defaults, grid_for_lcmv);
+
+                % Plot
+                plot_peak_voxel(data_for_mri_plot_itpc, defaults);
+                saveas(gcf, [paths.outputs.(['uni_' cond '_whole']) '\sub-' subj_code '_' cond '_whole-brain-itpc.jpg']);  
+                close(gcf);
+
+                
+                %% Plot: whole brain - power
 
                 % Prepare data for plots
                 [data_for_voxel_plot, data_for_mri_plot] = prepare_source_plots(power_source_norm, defaults, grid_for_lcmv);
 
                 % Plot
                 plot_peak_voxel(data_for_mri_plot, defaults);
-                saveas(gcf, [paths.outputs.(['uni_' cond '_whole']) '\sub-' subj_code '_' cond '_whole-brain.jpg']);  
+                saveas(gcf, [paths.outputs.(['uni_' cond '_whole']) '\sub-' subj_code '_' cond '_whole-brain-power.jpg']);  
                 close(gcf);
 
 
-                %% Plot 2: peak voxel(s)
+                %% Plot: peak voxel(s)
 
                 data_to_plot = [];
 

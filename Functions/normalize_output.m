@@ -11,6 +11,9 @@ function output_norm = normalize_output(data_trials, power_or_itpc, foi, normali
 % Outputs:
 %   output_norm (struct): Same structure as power_or_itpc but with normalized itpc or power values
 
+
+% Check if the input is a power or ITPC struct
+output_type = check_if_power_or_itpc(power_or_itpc);
     
 %% Option 1: normalize by shuffled data
 % This is the only valid option for data averaged across timepoints (one value per trial)
@@ -19,9 +22,6 @@ if strcmp(normalize, 'shuffle')
 
 
     %% Configure parameters
-
-    % Check if the input is a power or ITPC struct
-    output_type = check_if_power_or_itpc(power_or_itpc);
 
     % Check if output was computed at trial or ERP level (both valid)
 %     if isfield(power_or_itpc, 'trialinfo') && (length(power_or_itpc.trialinfo) >1) % trial level
@@ -83,12 +83,15 @@ if strcmp(normalize, 'shuffle')
 %% Option 2: baseline normalization
 
 elseif strcmp(normalize, 'baseline') 
+    t0 = -1.75;
+    t1 = -0.25;
     cfg = [];
-    cfg.baseline     = [-1.75 -0.25];  
-    cfg.baselinetype = 'relchange'; % relative change from baseline: data - baseline ./ baseline         
+    cfg.baseline     = [t0 t1];  
+    cfg.baselinetype = 'relchange'; % relative change from baseline: data - baseline ./ baseline     
+    cfg.parameter = output_type;
 
     % Check if the baseline exists
-    if min(power_or_itpc.time) > -1
+    if min(power_or_itpc.time) > t0
         fprintf('WARNING: There is no valid baseline; power could not be normalized!')
         output_norm = [];
     else

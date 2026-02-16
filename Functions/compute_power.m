@@ -50,16 +50,7 @@ power = ft_freqanalysis(cfg, data);
 %% Get a single value across time and frequency if desired
 
 if avg_time_freq==true
-    % Average across time & frequency
-    cfg = [];
-    cfg.latency     = [0.75 2.75]; % note: this precludes subsequent baseline normalisation!
-    cfg.avgovertime = 'yes';
-    cfg.frequency   = [(foi-0.5) (foi+0.5)];
-    cfg.avgoverfreq = 'yes';
-    if avg_trials==false
-        cfg.keeptrials = 'yes';
-    end
-    power = ft_selectdata(cfg,power);
+    power = average_time_freq(power, foi);
 end
 
 end
