@@ -1,11 +1,11 @@
-function plot_source_time_series(subj_code, foi, source_ROI_aud_left, source_ROI_aud_right, source_ROI_vis, phaseVal, stateTxt)
+function plot_source_time_series(subj_code, defaults, source_ROI_aud_left, source_ROI_aud_right, source_ROI_vis, phaseVal, stateTxt)
 % SANITY_PLOT_SOURCES_PHASE
 % Plot average time courses for a chosen phase from the aud left, aud right, and vis ROI sources.
 % Call once before and one after sign flipping. 
 %
 % Inputs
 %   subj_code  : numeric or char subject id (for title only)
-%   foi        : Frequency of interest, usually the stimulation frequency
+%   defaults (struct): Default project variables, including .backsort_bandpass_freqs
 %   source_*   : FieldTrip-like data structs (trial/time fields)
 %   phaseVal   : numeric phase to select (e.g., 90 or 270)
 %   stateTxt   : 'before' / 'after' (or any label)
@@ -21,7 +21,7 @@ if hasVis, sel_vis = select_by_phase(source_ROI_vis, phaseVal, ''); end
 
 
 % Filter data with fieldtrip
-bpRange = [(foi-2.5) (foi+2.5)]; 
+bpRange = defaults.backsort_bandpass_freqs; 
 % cfg = [];
 % cfg.bpfilter   = 'yes';
 % cfg.bpfreq     = [bpRange(1)  bpRange(2)];

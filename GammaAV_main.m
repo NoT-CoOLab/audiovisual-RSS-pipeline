@@ -1,6 +1,6 @@
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % MAIN.M - Main script for the audiovisual RSS pipeline
-% Study: GammaAV
+% Study: LongevityEEG - Theta RSS
 %
 % Adapt the parameters specific to your study here, including:
 %   - Folder paths
@@ -14,56 +14,96 @@
 %   - Backsorting trials based on their true phases (Δ audio-visual)
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-%% Setup 
+%% Setup paths
 
 % Start with a clean environment
 clear; close
 
-% Define project-specific paths
-paths.project_folder = 'T:\longevity_2024';
-paths.code = 'C:\Users\eleonorm\OneDrive - University of Glasgow\Documents\GitHub\CooLab\audiovisual-RSS-pipeline'; % contains this script and all functions called by it
-paths.data.raw = fullfile(paths.project_folder, 'raw'); % one subfolder per subject, named sub-[subject code]; each with two subfolders, 'beh' and 'eeg'
-paths.data.derivative = fullfile(paths.project_folder, 'derivatives'); % one subfolder per subject, named sub-[subject code]; each with two subfolders, 'beh' and 'eeg'
-paths.outputs.all = fullfile(paths.project_folder, 'outputs'); % output subfolders will be created in this directory
-paths.outputs.uni = fullfile(paths.outputs.all, 'unimodal'); % for unimodal condition outputs
-paths.outputs.multi = fullfile(paths.outputs.all, 'multimodal'); % for unimodal condition outputs
-
 % Start with default MATLAB paths to avoid the unintended use of unrelated functions
 %restoredefaultpath; % this removes all custom paths added by the user
 
+% Define project-specific paths
+paths.project_folder = '\\analyse7\Project0417';
+paths.code = fullfile(paths.project_folder, 'code_GitHub', 'audiovisual-RSS-pipeline'); % contains this script and all functions called by it
+paths.data.raw = fullfile(paths.project_folder, 'raw'); % one subfolder per subject, named sub-[subject code]; each with two subfolders, 'beh' and 'eeg'
+paths.data.derivative = fullfile(paths.project_folder, 'derivative_Laura'); % one subfolder per subject, named sub-[subject code]; each with two subfolders, 'beh' and 'eeg'
+paths.outputs.all = fullfile(paths.project_folder,'outputs_Laura'); % output subfolders will be created in this directory
+paths.outputs.uni = fullfile(paths.outputs.all, '\unimodal\'); % for unimodal condition outputs
+paths.outputs.multi = fullfile(paths.outputs.all, '\multimodal\'); % for unimodal condition outputs
+
 % Add code folder with subfolders to the MATLAB path
 addpath(genpath(paths.code));
-
-% Initialize Fieldtrip
-paths.fieldtrip.base = setup_fieldtrip;
-paths.fieldtrip.headmodel = fullfile(paths.fieldtrip.base, 'template', 'headmodel'); % default headmodel, in the absence of subject MRI scans
-
-% Add Circular Stats toolbox to path
-paths.circstats = 'C:\Users\eleonorm\AppData\Roaming\MathWorks\MATLAB Add-Ons\Collections\Circular Statistics Toolbox (Directional Statistics)';
-addpath(paths.circstats)
-
-% Load default Fieldtrip variables
-defaults.mri = load(fullfile(paths.fieldtrip.headmodel, 'standard_mri'), 'mri'); % MRI template, in mm
-defaults.vol = load(fullfile(paths.fieldtrip.headmodel, 'standard_bem'), 'vol'); % boundary element model, in mm
-defaults.grid = load("F:\template\grid.mat");
-cfg = []; cfg.layout='biosemi128'; defaults.lay = ft_prepare_layout(cfg, []); clearvars cfg;
-defaults.atlas =  ft_read_atlas(fullfile(paths.fieldtrip.base,'template','atlas','aal','ROI_MNI_V4.nii'), 'format', 'aal', 'labelfile', fullfile(paths.fieldtrip.base,'template','atlas','aal','ROI_MNI_V4.txt'));
 
 % Ensure the main output folders exist
 [~] = setup_dir(paths.outputs.all, false); % false = without a subfolder labelled as today's date
 [~] = setup_dir(paths.outputs.uni, false);
 [~] = setup_dir(paths.outputs.multi, false);
 
+%% ADD: If there is no derivative or output yet, then let the script create these directories
+    % LH: Derivative has to exist, else there is no preproc_data. Could implement this if we integrate the preprocessing into
+    % this pipeline. Output folders are created by the script (see above / within the larger functions)
+%% ADD: If we want to keep it all in BIDS, we should name it rawData and preprocData instead of raw and derivative
+    % LH: The folders? Could do
+
+% Initialize Fieldtrip
+paths.fieldtrip.base = setup_fieldtrip;
+paths.fieldtrip.headmodel = fullfile(paths.fieldtrip.base, 'template', 'headmodel'); % default headmodel, in the absence of subject MRI scans
+
+% Add Circular Stats toolbox to path
+paths.circstats = 'C:\Users\lauraha\AppData\Roaming\MathWorks\MATLAB Add-Ons\Collections\Circular Statistics Toolbox (Directional Statistics)';
+addpath(paths.circstats)
+
+
+%% Setup defaults
+
+% Load default Fieldtrip variables
+defaults.mri = load(fullfile(paths.fieldtrip.headmodel, 'standard_mri'), 'mri'); % MRI template, in mm
+defaults.vol = load(fullfile(paths.fieldtrip.headmodel, 'standard_bem'), 'vol'); % boundary element model, in mm
+defaults.grid = load(fullfile(paths.project_folder, 'template','grid.mat'));
+cfg = []; cfg.layout='biosemi128'; defaults.lay = ft_prepare_layout(cfg, []); clearvars cfg;
+defaults.atlas = ft_read_atlas(fullfile(paths.project_folder,'template','ROI_MNI_V4.nii'), 'format', 'aal', 'labelfile', fullfile(paths.project_folder,'template','ROI_MNI_V4.txt'));
+
+% Define fiducials as MRI coordinates
+% Note: use ft_sourceplot([], defaults.mri.mri) to check the positions yourself (click on the fiducial points)
+% As long as these values are used consistently, it's fine, because we're realigning the electrodes interactively based on the
+% fiducials anyway. This is just a first approximation. I (LH) did not find standard Fieldtrip values for this  
+defaults.vox.nas   = [92 210 35];     
+defaults.vox.lpa   = [9 112 26];     
+defaults.vox.rpa   = [175 112 26];    
+defaults.vox.trans = defaults.mri.mri.transform;   % mri transformation matrix
+
+% Define default times (in s) and frequencies (in Hz) of interest for this study
+defaults.foi = 40.0; % exact frequency of interest = frequency of stimulation 
+defaults.foi_band = [(defaults.foi-0.5) (defaults.foi+0.5)]; % narrow band around the frequency of interest to average over
+defaults.foi_steps_pow_itpc = (defaults.foi-1):0.5:(defaults.foi+1); % min freq : steps : max freq to compute power and itpc
+defaults.toi_band = [0.75 2.75]; % narrow band around the time of interest to average over
+defaults.toi_steps_pow_itpc = -1:0.05:4; % min time : steps : max time to compute power and itpc
+defaults.trial_buffered = [-1 4]; % timeband in s including the full trial and pre-trial + post-trial buffers without stimulation
+defaults.lcmv_bandpass_freqs = [(defaults.foi -17.5) (defaults.foi +17.5)]; % lower and upper frequency limits for the bandpass filter to apply before the LCMV beamformer for multimodal data
+defaults.backsort_bandpass_freqs = [(defaults.foi-2.5) (defaults.foi+2.5)]; % lower and upper frequency limits for the bandpass filter to apply before conversion of source-level multimodal data to Hilbert angles
+defaults.baseline = [-0.75 -0.25]; % timeband for baseline correction 
+
+% Define permutation parameters
+defaults.seed = 0; % default seed for reproducibility (an arbitrary number)
+defaults.nperm_beh_std = 100; % number of permutations to compute the standard deviation of accuracy values across bins (trial backsorting)
+defaults.alpha = 0.05; % standard threshold for statistical significance (e.g., for Rayleigh tests)
+
+
+%% Setup filenames 
+
 % Define filenames used for all subjects
 filenames.digitize = '_elec_pos_trim.pos'; % obtained from Polhemus
-filenames.uni.preproc = '_task-uni_preprocessed_fs-512'; % this assumes all unimodal conditions are in one EEG file
-filenames.uni.source_power = '_power-source-norm'; % output of source_reconstruct_unimodal(), one per unimodal condition
-filenames.uni.source_itpc = '_itpc-source-norm'; % output of source_reconstruct_unimodal(), one per unimodal condition
+filenames.uni.preproc = '_unimodal_preprocessed'; % this assumes all unimodal conditions are in one EEG file
+filenames.uni.source_power = '_power-source-norm_base'; % output of source_reconstruct_unimodal(), one per unimodal condition
+filenames.uni.source_itpc = '_itpc-source-norm_base'; % output of source_reconstruct_unimodal(), one per unimodal condition
 filenames.multi.preproc = '_multimodal-encoding_preprocessed'; % this assumes a file with only encoding data, not encoding + recall
 filenames.multi.source_ROIs = '_multimodal_sources-flipped'; % this contains time-series data for each source-level ROI (vis, aud left, aud right)
 filenames.elec_aligned = '_elec_ft'; % output of create_subject_headmodels()
 filenames.leadfield = '_grid'; % output of create_subject_headmodels()
 filenames.leadfield_sl = '_grid_sl_finite'; % output of source_reconstruct_unimodal()
+
+
+%% Setup trial & subject codes
 
 % Define trial codes matching those in the data structure field 'trialinfo'
 trialcodes.uni.aud = 65284; % 'all'
@@ -74,8 +114,8 @@ trialcodes.beh.incorrect = 0;
 % Define subject codes as strings (not char, else they merge into one string)
 subject_codes = get_subjects_list(paths); % e.g. ["101","102","103"...], or ["con1","con2","exp1"...]
 
-% Define experimental stimulation frequency
-stim_freq = 4.0; % float
+
+%% Define any exceptions
 
 % Mark exceptions (leave the sub-structures empty if no exceptions occurred)
 exceptions.digitize = {}; % subjects for whom any electrodes were wrongly digitized 
@@ -90,18 +130,18 @@ exceptions.conditions = {}; % subjects who lack data in a certain condition
 %% Run the source reconstruction pipeline
 
 % Create a headmodel for each subject (interactive user input required)
-create_subject_headmodels(paths, filenames, defaults, exceptions, subject_codes, []);
+create_subject_headmodels(paths, filenames, defaults, exceptions, subject_codes);
 
 % Source-reconstruct unimodal data (passive - can run in the background)
-source_reconstruct_unimodal(paths, filenames, defaults, exceptions, trialcodes, stim_freq, subject_codes, [], []) 
+source_reconstruct_unimodal(paths, filenames, defaults, exceptions, trialcodes, subject_codes, []);
 
 % Get group-level voxels (interactive user input required)
 voxel_table = extract_unimodal_group_peak_voxels(paths, filenames, defaults, exceptions, subject_codes);
 
 % Source-reconstruct multimodal data and apply sign flipping (interactive user input required)
-source_reconstruct_multimodal(paths, filenames, defaults, exceptions, stim_freq, voxel_table, subject_codes, []);
+source_reconstruct_multimodal(paths, filenames, defaults, exceptions, voxel_table, subject_codes);
 
 % Backsort trials; then, visualize grand-average ERPs, phase distributions, and realigned accuracy trends
-data_for_stats = backsort_trials_by_phase(paths, filenames, foi, subject_codes);
+data_for_stats = backsort_trials_by_phase(paths, filenames, defaults, trialcodes, subject_codes);
 
 

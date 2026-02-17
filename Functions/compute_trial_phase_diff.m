@@ -1,10 +1,11 @@
-function output = compute_trial_phase_diff(source_aud_angle, source_vis_angle, trialcodes, response)
+function output = compute_trial_phase_diff(source_aud_angle, source_vis_angle, defaults, trialcodes, response)
 % COMPUTE_TRIAL_PHASE_DIFF - Compute the true phase difference between a visual and an auditory source for a subset of trials
 %
 % Inputs:
 %   source_aud_angle (struct): Fieldtrip data structure with trial data as Hilbert angle time series (output of
 %                               ft_preprocessing() with cfg.hilbert = 'angle') -> auditory averaged ROI
 %   source_vis_angle (struct): The equivalent for the visual ROI
+%   defaults (struct): Default project variables, including .trial_buffered
 %   trialcodes (struct): Study-specific numeric codes for the trial conditions, with the fields .beh.correct and
 %                        .beh.incorrect each containing one integer (usually 1 and 0)
 %   response (ch): 'correct' or 'incorrect'
@@ -17,7 +18,7 @@ function output = compute_trial_phase_diff(source_aud_angle, source_vis_angle, t
 % Select trials for correct or incorrect responses only, as indicated
 cfg = [];
 cfg.trials = find(cell2mat(cellfun(@(x) x.sme == trialcodes.beh.(response) , source_aud_angle.trialinfo, 'UniformOutput', false)));
-cfg.latency = [-1 4];
+cfg.latency = defaults.trial_buffered;
 source_aud_angle_subset = ft_selectdata(cfg,source_aud_angle);
 source_vis_angle_subset = ft_selectdata(cfg,source_vis_angle);
 trial_nrs = cell2mat(cellfun(@(x) x.trialnum , source_aud_angle_subset.trialinfo, 'UniformOutput', false)); % The number assigned to each trial

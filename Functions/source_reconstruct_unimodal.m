@@ -1,4 +1,4 @@
-function source_reconstruct_unimodal(paths, filenames, defaults, exceptions, trialcodes, foi, subject_codes, conditions, subset)
+function source_reconstruct_unimodal(paths, filenames, defaults, exceptions, trialcodes, subjects_to_process, conditions)
 % SOURCE_RECONSTRUCT_UNIMODAL - Reconstruct unimodal data at the source level
 % This loads data from create_subject_headmodels() and reconstructs EEG data from all specified unimodal conditions (e.g., visual, auditory)
 % at the source level. It stores the source-level time series data and source plots per subject.
@@ -6,14 +6,12 @@ function source_reconstruct_unimodal(paths, filenames, defaults, exceptions, tri
 % Inputs:
 %   paths (struct): Study-specific paths, including .fieldtrip.headmodel, .data.derivative
 %   filenames (struct): Study-specific filenames, including .digitize, .uni.preproc
-%   defaults (struct): Default Fieldtrip variables including .vol, .atlas
+%   defaults (struct): Default project parameters including .vol,  .foi, .foi_band, .toi_band, .lay
 %   exceptions (struct): Study-specific exceptions, including .digitize, .conditions
 %   trialcodes (struct): Study-specific numeric codes for the unimodal trial conditions, with one fieldname .uni.(cond) per condition
-%   foi (double): The frequency of interest, usually the stimulation frequency
-%   subject_codes (array of str): One string per subject code, for all study subjects
+%   subjects_to_process (array of str): One string per subject code, for all study subjects (subject_codes) or a subset of subjects to analyse
 %   conditions (cell): A cell array containing abbreviated unimodal conditions as characters, if only some conditions are 
 %                      to be processed. If empty, defaults to the fieldnames of trialcodes.uni
-%   subset (array of str): One string per subject code, for a subset of subjects to analyse. If empty, defaults to subject_codes
 %
 % Outputs (saved to disk):
 %   grid_sl (struct): The leadfield grid from create_subject_headmodels() but Laplacian-transformed
@@ -33,7 +31,7 @@ paths.outputs.uni_vis_whole = setup_dir(fullfile(paths.outputs.uni, 'vis', 'whol
 paths.outputs.uni_vis_voxels = setup_dir(fullfile(paths.outputs.uni, 'vis', 'peak-voxels'), true);
 
 
-%% Process selected subjects & conditions
+%% Loop through subjects & conditions
 
 % If no conditions were preselected, source-reconstruct all available unimodal conditions
 % This saves time (as opposed to rerunning this entire function separately for all conditions), as loading the preproc_data is what takes longest
@@ -41,18 +39,8 @@ if isempty(conditions)
     conditions = fieldnames(trialcodes.uni);
 end
 
-% Select a subset of subjects if specified
-if isempty(subset)
-    subjects_to_process = subject_codes;
-else
-    subjects_to_process = subset;
-end
-
 % To catch any errors
 subjects_failed = [];
-
-
-%% Loop through subjects
 
 for s = subjects_to_process
 
@@ -74,9 +62,11 @@ for s = subjects_to_process
             cond = conditions{i,1}; % condition abbreviation as char
 
             % Handle exception: no data available for a given subject in a given condition
-            if any(strcmp(cond, fieldnames(exceptions.conditions.uni))) && any(strcmp(subj_code, exceptions.conditions.uni.(cond)(:,1)))
-                fprintf('\nEXCEPTION - subj %s: skipping unimodal %s condition\n', subj_code, cond);
-                continue
+            if any(strcmp(cond, fieldnames(exceptions.conditions.uni))) && ~isempty(exceptions.conditions.uni.(cond))
+                if any(strcmp(subj_code, exceptions.conditions.uni.(cond)(:)))
+                    fprintf('\nEXCEPTION - subj %s: skipping unimodal %s condition\n', subj_code, cond);
+                    continue
+                end
             end
             
             % Load appropriate preprocessed file based on modality
@@ -101,20 +91,20 @@ for s = subjects_to_process
                 fprintf('Selected %d out of %d trials\n', sum(cfg.trials), length(cfg.trials));
             else
                 cfg.trials = find(cell2mat(cellfun(@(x) isequal(x.condition, trialcodes.uni.(cond)), preproc_data.trialinfo, 'UniformOutput', false)));
-                fprintf('Selected %d out of %d trials\n', sum(cfg.trials), length(cfg.trials));
+                fprintf('Selected %d out of %d trials\n', length(cfg.trials), length(preproc_data.trialinfo));
             end
             preproc_data_cond = ft_selectdata(cfg, preproc_data);
 
             %% Auditory only
-
+    
             if strcmp(cond, 'aud')
 
                 %% Scalp Current Density transformation
 
                 % Check if this step has already done
-                scd_file     = fullfile(paths_subj.derivative.eeg, [subj_code '_aud_scd.mat']);
-                grid_file    = fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield_sl '.mat']);
-                elec_file    = fullfile(paths_subj.derivative.eeg, [subj_code '_aud_elec_scd.mat']);
+                scd_file     = fullfile(paths_subj.derivative.eeg, ['sub-' subj_code '_aud_scd.mat']);
+                grid_file    = fullfile(paths_subj.derivative.eeg, ['sub-' subj_code filenames.leadfield_sl '.mat']);
+                elec_file    = fullfile(paths_subj.derivative.eeg, ['sub-' subj_code '_aud_elec_scd.mat']);
 
                 if exist(scd_file,'file') && exist(grid_file,'file') && exist(elec_file,'file')
 
@@ -147,12 +137,12 @@ for s = subjects_to_process
                     %% Plot raw vs CSD
 
                     % Get raw power and baseline-normalize it
-                    power_raw = compute_power(preproc_data_cond, foi, true, false);
-                    power_raw_norm = normalize_output([], power_raw, foi, 'baseline');
+                    power_raw = compute_power(preproc_data_cond, defaults, true, false);
+                    power_raw_norm = normalize_output([], power_raw, defaults, 'baseline');
 
                     % Get SCD-transformed power and baseline-normalize it
-                    power_scd = compute_power(scd, foi, true, false);
-                    power_scd_norm = normalize_output([], power_scd, foi, 'baseline');
+                    power_scd = compute_power(scd, defaults, true, false);
+                    power_scd_norm = normalize_output([], power_scd, defaults, 'baseline');
 
                     % Compute difference between them
                     cfg = [];
@@ -164,8 +154,8 @@ for s = subjects_to_process
                     cfg = [];
                     cfg.layout    = defaults.lay.cfg.layout;
                     cfg.parameter = 'powspctrm';
-                    cfg.xlim = [0.5 2.5];
-                    cfg.ylim = [(foi-1) (foi+1)];
+                    cfg.xlim = defaults.toi_band;
+                    cfg.ylim = defaults.foi_band;
                     cfg.colormap = 'jet';
                     cfg.colorbar = 'yes';
 
@@ -196,13 +186,13 @@ for s = subjects_to_process
                 %%  Select data for the beamformer
 
                 data_for_lcmv = scd; % the scd-transformed data
-                elec = elec_scd; % the matching elec struct
-                grid = grid_sl; % the laplacian-transformed leadfield
-
-
+                elec_for_lcmv = elec_scd; % the matching elec struct
+                grid_for_lcmv = grid_sl; % the laplacian-transformed leadfield
+    
             else
                 data_for_lcmv = preproc_data_cond; % the data without scd-transformation
-                elec = elec_ft; % unmodified elec struct
+                elec_for_lcmv = elec_ft; % unmodified elec struct
+                grid_for_lcmv = grid; % not LCD-transformed
             end
 
     
@@ -211,19 +201,26 @@ for s = subjects_to_process
             % Estimate time series at source level using a beamformer
             % Using default vol structure -> it's the same for all subjects, as it accompanies the default MRI;
             % It's in mm, which is already the unit used in the beamformer
-            [source_trials, ~] = beamformer(data_for_lcmv, [], elec, grid, defaults.vol.vol, []);
+            [source_trials, ~] = beamformer(data_for_lcmv, [], elec_for_lcmv, grid_for_lcmv, defaults.vol.vol, []);
 
-            % Compute power at source level (trial-level, avg of time & freq) and normalize it by shuffled data
-            power_source = compute_power(source_trials, foi, true, true);
-            power_source_norm = normalize_output(source_trials, power_source, foi, 'balanced'); % ep_sound_diff
+            % Compute power at source level (trial-level, avg of time & freq) and normalize it by the baseline
+            power_source = compute_power(source_trials, defaults, true, false);
+            power_source_norm = normalize_output([], power_source, defaults, 'baseline');
+
+            % Average across time & frequency, if baseline normalization was chosen
+            power_source_norm = average_time_freq(power_source_norm, defaults);
 
             % Store normalized power estimated at all sources
-            save(fullfile(paths_subj.derivative.eeg, [subj_code '_' cond filenames.uni.source_power]), 'power_source_norm');
+            save([paths_subj.derivative.eeg 'sub-' subj_code '_' cond filenames.uni.source_power], 'power_source_norm');
+            
 
             % NOTE: computing the ITPC takes longer than power; comment this part out if irrelevant to your analyses
             % Compute ITPC at source level (trial-level, avg of time & freq) and normalize it by shuffled data
-            itpc_source = compute_itpc(source_trials, foi, true);
-            itpc_source_norm = normalize_output(source_trials, itpc_source, foi, 'balanced');
+            itpc_source = compute_itpc(source_trials, defaults, false);
+            itpc_source_norm = normalize_output(source_trials, itpc_source, defaults, 'baseline');
+
+            % Average across time & frequency, if baseline normalization was chosen
+            itpc_source_norm = average_time_freq(itpc_source_norm, defaults);
 
             % Store normalized ITPC estimated at all sources
             save(fullfile(paths_subj.derivative.eeg, [ subj_code '_' cond filenames.uni.source_itpc]), 'itpc_source_norm');
@@ -233,32 +230,45 @@ for s = subjects_to_process
 
             if (strcmp(cond, 'aud')) || (strcmp(cond, 'vis'))
 
-                %% Plot 1: whole brain
+                %% Plot: whole brain - itpc
 
                 % Prepare data for plots
-                [data_for_voxel_plot, data_for_mri_plot] = prepare_source_plots(power_source_norm, defaults, grid);
+                [~, data_for_mri_plot_itpc] = prepare_source_plots(itpc_source_norm, defaults, grid_for_lcmv);
+
+                % Plot
+                plot_peak_voxel(data_for_mri_plot_itpc, defaults);
+                saveas(gcf, [paths.outputs.(['uni_' cond '_whole']) '\sub-' subj_code '_' cond '_whole-brain-itpc.jpg']);  
+                close(gcf);
+
+                
+                %% Plot: whole brain - power
+
+                % Prepare data for plots
+                [data_for_voxel_plot, data_for_mri_plot] = prepare_source_plots(power_source_norm, defaults, grid_for_lcmv);
 
                 % Plot
                 plot_peak_voxel(data_for_mri_plot, defaults);
-                saveas(gcf, [paths.outputs.(['uni_' cond '_whole']) '\sub-' subj_code '_' cond '_whole-brain.jpg']);  
+                saveas(gcf, [paths.outputs.(['uni_' cond '_whole']) '\sub-' subj_code '_' cond '_whole-brain-power.jpg']);  
                 close(gcf);
 
 
-                %% Plot 2: peak voxel(s)
+                %% Plot: peak voxel(s)
+
+                data_to_plot = [];
 
                 % Auditory only: split hemispheres
                 if strcmp(cond, 'aud')
                     % left hemisphere only (x <= 0)
                     source_left = data_for_voxel_plot;
-                    source_left.powspctrm = nan(size(grid.pos,1),1,'single');
-                    source_left.powspctrm(grid.inside & grid.pos(:,1)<=0) = ...
-                        power_source_norm.powspctrm(grid.pos(grid.inside,1)<=0);
+                    source_left.powspctrm = nan(size(grid_for_lcmv.pos,1),1,'single');
+                    source_left.powspctrm(grid_for_lcmv.inside & grid_for_lcmv.pos(:,1)<=0) = ...
+                        power_source_norm.powspctrm(grid_for_lcmv.pos(grid_for_lcmv.inside,1)<=0);
                 
                     % right hemisphere only (x >= 0)
                     source_right = data_for_voxel_plot;
-                    source_right.powspctrm = nan(size(grid.pos,1),1,'single');
-                    source_right.powspctrm(grid.inside & grid.pos(:,1)>=0) = ...
-                        power_source_norm.powspctrm(grid.pos(grid.inside,1)>=0);
+                    source_right.powspctrm = nan(size(grid_for_lcmv.pos,1),1,'single');
+                    source_right.powspctrm(grid_for_lcmv.inside & grid_for_lcmv.pos(:,1)>=0) = ...
+                        power_source_norm.powspctrm(grid_for_lcmv.pos(grid_for_lcmv.inside,1)>=0);
 
                     data_to_plot.aud_left = source_left;
                     data_to_plot.aud_right = source_right;
@@ -281,6 +291,8 @@ for s = subjects_to_process
                 end
             end
         end
+
+    fprintf('\n✅ Subj %s processed successfully.\n', subj_code)
 
     catch 
         subjects_failed = [subjects_failed s];

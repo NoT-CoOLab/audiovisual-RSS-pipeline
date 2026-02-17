@@ -1,4 +1,4 @@
-function source_reconstruct_multimodal(paths, filenames, defaults, exceptions, foi, voxel_table, subject_codes, subset)
+function source_reconstruct_multimodal(paths, filenames, defaults, exceptions, voxel_table, subjects_to_process)
 % SOURCE_RECONSTRUCT_MULTIMODAL - Reconstruct multimodal data at the source level
 % This loads data from create_subject_headmodels() and extract_unimodal_group_peak_voxels()
 % to reconstruct multimodal encoding data at the three source ROIs (auditory left/right and visual).
@@ -8,12 +8,10 @@ function source_reconstruct_multimodal(paths, filenames, defaults, exceptions, f
 % Inputs:
 %   paths (struct): Study-specific paths, including .fieldtrip.headmodel, .data.derivative
 %   filenames (struct): Study-specific filenames, including .elec_aligned, .leadfield, .leasfield_sl, .multi.preproc, .multi.source_ROIs
-%   defaults (struct): Default Fieldtrip variables including .lay
+%   defaults (struct): Default project parameters including .foi, .lcmv_bandpass_freqs, .lay, .vol
 %   exceptions (struct): Study-specific exceptions, including .digitize
-%   foi (double): The frequency of interest, usually the stimulation frequency
 %   voxel_table (table): Output of extract_unimodal_group_peak_voxels()
-%   subject_codes (array of str): One string per subject code, for all study subjects
-%   subset (array of str): One string per subject code, for a subset of subjects to analyse. If empty, defaults to subject_codes
+%   subjects_to_process (array of str): One string per subject code, for all study subjects (subject_codes) or a subset of subjects to analyse
 %
 % Outputs (saved to disk):
 %    source_ROI* (struct): One struct per ROI; trial-level time series data reconstructed at each identified ROI
@@ -28,23 +26,10 @@ paths.outputs.multi_before_flip = setup_dir(fullfile(paths.outputs.multi, 'sign-
 paths.outputs.multi_after_flip = setup_dir(fullfile(paths.outputs.multi, 'sign-flipping', 'after-flip'), true); 
 
 
-%% Process selected subjects
-
-% Select a subset of subjects if specified
-if isempty(subset)
-    subjects_to_process = subject_codes;
-else
-    subjects_to_process = subset;
-end
+%% Loop through subjects
 
 % To catch any errors
 subjects_failed = [];
-
-% Load default vol structure
-load(fullfile(paths.fieldtrip.headmodel, 'standard_bem'), 'vol'); 
-
-
-%% Loop through subjects
 
 for s = subjects_to_process
 
@@ -75,12 +60,11 @@ for s = subjects_to_process
 
         %% Bandpass-filter the data in case of a gamma-band stimulation frequency
         % TODO: @Ele, what's your approach for theta? with/without bandpass filter and if so, which bandwidth?
-
-        if foi > 30
-            half_bandwith_Hz = 17.5;
+        % from ELE: What’s your take on this, @Danying?
+        if defaults.foi > 30
             cfg = [];
             cfg.bpfilter = 'yes';
-            cfg.bpfreq = [(foi-half_bandwith_Hz) (foi+half_bandwith_Hz)];
+            cfg.bpfreq = defaults.lcmv_bandpass_freqs;
             cfg.bpfilttype = 'fir';
             preproc_data_fil = ft_preprocessing(cfg,preproc_data);
         end
@@ -100,11 +84,11 @@ for s = subjects_to_process
 
         % Beamformer - left hemisphere
         subset_left = defaults.lay.pos(1:nr_channels,1)<=0;
-        [source_trials_aud_left, filters_aud_left] = beamformer(scd, scd_fil, elec_ft, grid_sl, vol, subset_left);
+        [source_trials_aud_left, filters_aud_left] = beamformer(scd, scd_fil, elec_ft, grid_sl, defaults.vol.vol, subset_left);
 
         % Beamformer - right hemisphere
         subset_right = defaults.lay.pos(1:nr_channels,1)>=0;
-        [source_trials_aud_right, filters_aud_right] = beamformer(scd, scd_fil, elec_ft, grid_sl, vol, subset_right);
+        [source_trials_aud_right, filters_aud_right] = beamformer(scd, scd_fil, elec_ft, grid_sl, defaults.vol.vol, subset_right);
 
         % Get reconstructed multimodal time-series data at the left aud ROI voxel
         cfg = [];
@@ -120,7 +104,7 @@ for s = subjects_to_process
         %% Reconstruct data at visual ROI
 
         % Beamformer - both hemispheres together
-        [source_trials_vis, filters_vis] = beamformer(preproc_data, preproc_data_fil, elec_ft, grid, vol, []);
+        [source_trials_vis, filters_vis] = beamformer(preproc_data, preproc_data_fil, elec_ft, grid, defaults.vol.vol, []);
     
         % Get reconstructed multimodal time-series data at the visual ROI voxel
         cfg = [];
@@ -135,7 +119,7 @@ for s = subjects_to_process
             fil_dummy.label{i,1} = preproc_data.label{i};
         end
         fil_dummy.dimord = 'chan_freq_time';
-        fil_dummy.freq = foi;
+        fil_dummy.freq = defaults.foi;
         fil_dummy.time = 1.5;
 
         % Aud left
@@ -187,15 +171,13 @@ for s = subjects_to_process
         % Save the plot
         saveas(f, [paths.outputs.multi_before_flip '\sub-' subj_code '_filters_before-flip.jpg']); % don't close this; needed for manual sign flip
 
-        % Plot the time series
-        plot_source_time_series(subj_code, foi, source_ROI_aud_left, source_ROI_aud_right, source_ROI_vis, 90, 'before realign');
-
+        % Plot the time series (only relevant for theta)
+        if defaults.foi < 8.0
+            plot_source_time_series(subj_code, defaults, source_ROI_aud_left, source_ROI_aud_right, source_ROI_vis, 90, 'before realign');
+        end
 
         %% Manual sign flipping
-
-        % Press ENTER to continue
-        input('\n\nPress ENTER to proceed to sign flipping\n')
-
+        
         % Pop-ups to ask user whether to flip or not
         flp_sign = ones(1,3); 
         choices = cell(1,3);
@@ -215,7 +197,9 @@ for s = subjects_to_process
             source_ROI_vis.trial{j} = source_ROI_vis.trial{j}*flp_sign(3);
         end
 
-        
+        close all; 
+
+
         %% Replot after sign flip
 
         f = figure(Name='Filters AFTER flip');
@@ -242,11 +226,16 @@ for s = subjects_to_process
         % Save the plot
         saveas(f, [paths.outputs.multi_after_flip '\sub-' subj_code '_filters_after-flip.jpg']); % don't close this; needed for manual sign flip
 
-        % Plot the flipped time series
-        plot_source_time_series(subj_code, foi, source_ROI_aud_left, source_ROI_aud_right, source_ROI_vis, 90, 'after realign');
+        % Plot the flipped time series (only relevant for theta)
+        if defaults.foi < 8.0
+            plot_source_time_series(subj_code, defaults, source_ROI_aud_left, source_ROI_aud_right, source_ROI_vis, 90, 'after realign');
+        end
 
         % Save the source-level, flipped data for each ROI
         save([paths_subj.derivative.eeg 'sub-' subj_code filenames.multi.source_ROIs], 'source_ROI_aud_left','source_ROI_aud_right', 'source_ROI_vis');
+        close(f);
+
+    fprintf('\n✅ Subj %s processed successfully.\n', subj_code)
 
     catch 
         subjects_failed = [subjects_failed s];
