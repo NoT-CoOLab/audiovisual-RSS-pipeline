@@ -131,50 +131,50 @@ for s = subjects_to_process
 
                     %% Plot raw vs CSD
 
-%                     % Get raw power and baseline-normalize it
-%                     power_raw = compute_power(preproc_data_cond, defaults, true, false);
-%                     power_raw_norm = normalize_output([], power_raw, defaults, 'baseline');
-% 
-%                     % Get SCD-transformed power and baseline-normalize it
-%                     power_scd = compute_power(scd, defaults, true, false);
-%                     power_scd_norm = normalize_output([], power_scd, defaults, 'baseline');
-% 
-%                     % Compute difference between them
-%                     cfg = [];
-%                     cfg.operation = 'subtract';
-%                     cfg.parameter = 'powspctrm';
-%                     power_diff = ft_math(cfg, power_raw_norm, power_scd_norm);
-% 
-%                     % Topoplots
-%                     cfg = [];
-%                     cfg.layout    = defaults.lay.cfg.layout;
-%                     cfg.parameter = 'powspctrm';
-%                     cfg.xlim = defaults.toi_band;
-%                     cfg.ylim = defaults.foi_band;
-%                     cfg.colormap = 'jet';
-%                     cfg.colorbar = 'yes';
-% 
-%                     f = figure;
-%                     f.Position = [100 100 1500 700];
-% 
-%                     ax1 = subplot(1,3,1);
-%                     title('Raw norm power');
-%                     cfg.figure = ax1;
-%                     ft_topoplotTFR(cfg, power_raw_norm);
-% 
-%                     ax2 = subplot(1,3,2);
-%                     title('SCD norm power');
-%                     cfg.figure = ax2;
-%                     ft_topoplotTFR(cfg, power_scd_norm);
-% 
-%                     ax3 = subplot(1,3,3);
-%                     title('Raw-SCD diff');
-%                     cfg.figure = ax3;
-%                     ft_topoplotTFR(cfg, power_diff);
-% 
-%                     % Save the plot and close
-%                     saveas(f, fullfile(paths.outputs.uni_aud_scd ,[subj_code '_aud_raw-scd.jpg']));
-%                     close(f);
+                    % Get raw power and baseline-normalize it
+                    power_raw = compute_power(preproc_data_cond, defaults, true, false);
+                    power_raw_norm = normalize_output([], power_raw, defaults, 'baseline');
+
+                    % Get SCD-transformed power and baseline-normalize it
+                    power_scd = compute_power(scd, defaults, true, false);
+                    power_scd_norm = normalize_output([], power_scd, defaults, 'baseline');
+
+                    % Compute difference between them
+                    cfg = [];
+                    cfg.operation = 'subtract';
+                    cfg.parameter = 'powspctrm';
+                    power_diff = ft_math(cfg, power_raw_norm, power_scd_norm);
+
+                    % Topoplots
+                    cfg = [];
+                    cfg.layout    = defaults.lay.cfg.layout;
+                    cfg.parameter = 'powspctrm';
+                    cfg.xlim = defaults.toi_band;
+                    cfg.ylim = defaults.foi_band;
+                    cfg.colormap = 'jet';
+                    cfg.colorbar = 'yes';
+
+                    f = figure;
+                    f.Position = [100 100 1500 700];
+
+                    ax1 = subplot(1,3,1);
+                    title('Raw norm power');
+                    cfg.figure = ax1;
+                    ft_topoplotTFR(cfg, power_raw_norm);
+
+                    ax2 = subplot(1,3,2);
+                    title('SCD norm power');
+                    cfg.figure = ax2;
+                    ft_topoplotTFR(cfg, power_scd_norm);
+
+                    ax3 = subplot(1,3,3);
+                    title('Raw-SCD diff');
+                    cfg.figure = ax3;
+                    ft_topoplotTFR(cfg, power_diff);
+
+                    % Save the plot and close
+                    saveas(f, fullfile(paths.outputs.uni_aud_scd ,[subj_code '_aud_raw-scd.jpg']));
+                    close(f);
 
                 end
 

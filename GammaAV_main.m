@@ -76,12 +76,12 @@ defaults.vox.trans = defaults.mri.mri.transform;   % mri transformation matrix
 defaults.foi = 40.0; % exact frequency of interest = frequency of stimulation 
 defaults.foi_band = [(defaults.foi-0.5) (defaults.foi+0.5)]; % narrow band around the frequency of interest to average over
 defaults.foi_steps_pow_itpc = (defaults.foi-1):0.5:(defaults.foi+1); % min freq : steps : max freq to compute power and itpc
-defaults.toi_band = [0.75 2.75]; % timeband of interest within a trial duration, post-stim-onset
+defaults.toi_band = [0.75 2.75]; % narrow band around the time of interest to average over
 defaults.toi_steps_pow_itpc = -1:0.05:4; % min time : steps : max time to compute power and itpc
 defaults.trial_buffered = [-1 4]; % timeband in s including the full trial and pre-trial + post-trial buffers without stimulation
 defaults.lcmv_bandpass_freqs = [(defaults.foi -17.5) (defaults.foi +17.5)]; % lower and upper frequency limits for the bandpass filter to apply before the LCMV beamformer for multimodal data
 defaults.backsort_bandpass_freqs = [(defaults.foi-2.5) (defaults.foi+2.5)]; % lower and upper frequency limits for the bandpass filter to apply before conversion of source-level multimodal data to Hilbert angles
-defaults.baseline = [-0.75 -0.25]; % time band for baseline correction 
+defaults.baseline = [-0.75 -0.25]; % timeband for baseline correction 
 
 % Define permutation parameters
 defaults.seed = 0; % default seed for reproducibility (an arbitrary number)
@@ -94,8 +94,8 @@ defaults.alpha = 0.05; % standard threshold for statistical significance (e.g., 
 % Define filenames used for all subjects
 filenames.digitize = '_elec_pos_trim.pos'; % obtained from Polhemus
 filenames.uni.preproc = '_unimodal_preprocessed'; % this assumes all unimodal conditions are in one EEG file
-filenames.uni.source_power = '_power-source-norm'; % output of source_reconstruct_unimodal(), one per unimodal condition
-filenames.uni.source_itpc = '_itpc-source-norm'; % output of source_reconstruct_unimodal(), one per unimodal condition
+filenames.uni.source_power = '_power-source-norm_base'; % output of source_reconstruct_unimodal(), one per unimodal condition
+filenames.uni.source_itpc = '_itpc-source-norm_base'; % output of source_reconstruct_unimodal(), one per unimodal condition
 filenames.multi.preproc = '_multimodal-encoding_preprocessed'; % this assumes a file with only encoding data, not encoding + recall
 filenames.multi.source_ROIs = '_multimodal_sources-flipped'; % this contains time-series data for each source-level ROI (vis, aud left, aud right)
 filenames.elec_aligned = '_elec_ft'; % output of create_subject_headmodels()

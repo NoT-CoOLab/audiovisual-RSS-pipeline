@@ -15,7 +15,7 @@ cfg.output='fourier';
 cfg.toi= defaults.toi_steps_pow_itpc;
 cfg.foi= defaults.foi_steps_pow_itpc;
 
-if foi < 8.0 % for theta: morlet wavelets
+if defaults.foi < 8.0 % for theta: morlet wavelets
     cfg.method = 'wavelet';
     cfg.width = 7;
 else % for gamma: multitaper

@@ -12,9 +12,9 @@ function data_avg = average_time_freq(data, defaults)
 if (length(data.time) > 1) || (length(data.freq) > 1) % check if this operation has already been performed
     
     cfg = [];
-    cfg.latency     = defaults.foi_band; 
+    cfg.latency     = defaults.toi_band; 
     cfg.avgovertime = 'yes';
-    cfg.frequency   = defaults.toi_band;
+    cfg.frequency   = defaults.foi_band;
     cfg.avgoverfreq = 'yes';
 
     data_avg = ft_selectdata(cfg,data);

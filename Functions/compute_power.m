@@ -30,7 +30,7 @@ if avg_trials==false
     cfg.keeptrials = 'yes';
 end
 
-if foi < 8.0 % for theta: morlet wavelets
+if defaults.foi < 8.0 % for theta: morlet wavelets
     cfg.method = 'wavelet';
     cfg.width = 7;
     cfg.precision = 'single';  
