@@ -19,6 +19,9 @@
 % Start with a clean environment
 clear; close
 
+% Start with default MATLAB paths to avoid the unintended use of unrelated functions
+restoredefaultpath; % this removes all custom paths added by the user
+
 % Define project-specific paths
 paths.project_folder = '\\analyse7\Project0417';
 paths.code = fullfile(paths.project_folder, 'code_GitHub', 'audiovisual-RSS-pipeline'); % contains this script and all functions called by it
@@ -28,14 +31,19 @@ paths.outputs.all = fullfile(paths.project_folder,'outputs_Laura'); % output sub
 paths.outputs.uni = fullfile(paths.outputs.all, '\unimodal\'); % for unimodal condition outputs
 paths.outputs.multi = fullfile(paths.outputs.all, '\multimodal\'); % for unimodal condition outputs
 
-%% ADD: If there is no derivative or output yet, then let the script create these directories
-%% ADD: If we want to keep it all in BIDS, we should name it rawData and preprocData instead of raw and derivative
-
-% Start with default MATLAB paths to avoid the unintended use of unrelated functions
-restoredefaultpath; % this removes all custom paths added by the user
-
 % Add code folder with subfolders to the MATLAB path
 addpath(genpath(paths.code));
+
+% Ensure the main output folders exist
+[~] = setup_dir(paths.outputs.all, false); % false = without a subfolder labelled as today's date
+[~] = setup_dir(paths.outputs.uni, false);
+[~] = setup_dir(paths.outputs.multi, false);
+
+%% ADD: If there is no derivative or output yet, then let the script create these directories
+    % LH: Derivative has to exist, else there is no preproc_data. Could implement this if we integrate the preprocessing into
+    % this pipeline. Output folders are created by the script (see above / within the larger functions)
+%% ADD: If we want to keep it all in BIDS, we should name it rawData and preprocData instead of raw and derivative
+    % LH: The folders? Could do
 
 % Initialize Fieldtrip
 paths.fieldtrip.base = setup_fieldtrip;
@@ -44,11 +52,6 @@ paths.fieldtrip.headmodel = fullfile(paths.fieldtrip.base, 'template', 'headmode
 % Add Circular Stats toolbox to path
 paths.circstats = 'C:\Users\lauraha\AppData\Roaming\MathWorks\MATLAB Add-Ons\Collections\Circular Statistics Toolbox (Directional Statistics)';
 addpath(paths.circstats)
-
-% Ensure the main output folders exist
-[~] = setup_dir(paths.outputs.all, false); % false = without a subfolder labelled as today's date
-[~] = setup_dir(paths.outputs.uni, false);
-[~] = setup_dir(paths.outputs.multi, false);
 
 
 %% Setup defaults
@@ -70,16 +73,19 @@ defaults.vox.rpa   = [175 112 26];
 defaults.vox.trans = defaults.mri.mri.transform;   % mri transformation matrix
 
 % Define default times (in s) and frequencies (in Hz) of interest for this study
-defaults.foi = 40.0; % frequency of interest = frequency of stimulation in Hz
-defaults.foi_band = [(defaults.foi -0.5) (defaults.foi +0.5)]; % frequency of interest as a broader band to average over
-defaults.toi_band = [0.75 2.75]; % timeband of interest within a trial duration, post-stim-onset, in s
+defaults.foi = 40.0; % exact frequency of interest = frequency of stimulation 
+defaults.foi_band = [(defaults.foi-0.5) (defaults.foi+0.5)]; % narrow band around the frequency of interest to average over
+defaults.foi_steps_pow_itpc = (defaults.foi-1):0.5:(defaults.foi+1); % min freq : steps : max freq to compute power and itpc
+defaults.toi_band = [0.75 2.75]; % timeband of interest within a trial duration, post-stim-onset
+defaults.toi_steps_pow_itpc = -1:0.05:4; % min time : steps : max time to compute power and itpc
 defaults.trial_buffered = [-1 4]; % timeband in s including the full trial and pre-trial + post-trial buffers without stimulation
-defaults.lcmv_bandpass_freqs = [(defaults.foi -17.5) (defaults.foi +17.5)]; % lower and upper frequency limits for the bandpass filter to be applied before the LCMV beamformer for multimodal data
-defaults.backsort_bandpass_freqs = [(defaults.foi-2.5) (defaults.foi+2.5)]; % lower and upper frequency limits for the bandpass filter to be applied before conversion of source-level multimodal data to Hilbert angles
+defaults.lcmv_bandpass_freqs = [(defaults.foi -17.5) (defaults.foi +17.5)]; % lower and upper frequency limits for the bandpass filter to apply before the LCMV beamformer for multimodal data
+defaults.backsort_bandpass_freqs = [(defaults.foi-2.5) (defaults.foi+2.5)]; % lower and upper frequency limits for the bandpass filter to apply before conversion of source-level multimodal data to Hilbert angles
+defaults.baseline = [-0.75 -0.25]; % time band for baseline correction 
 
 % Define permutation parameters
 defaults.seed = 0; % default seed for reproducibility (an arbitrary number)
-defaults.nperm_beh_std = 100; % number of permutations to compute the standard deviation of accuracy values across bins
+defaults.nperm_beh_std = 100; % number of permutations to compute the standard deviation of accuracy values across bins (trial backsorting)
 defaults.alpha = 0.05; % standard threshold for statistical significance (e.g., for Rayleigh tests)
 
 
@@ -125,16 +131,16 @@ exceptions.conditions.uni.aud = {};
 %% Run the source reconstruction pipeline
 
 % Create a headmodel for each subject (interactive user input required)
-create_subject_headmodels(paths, filenames, defaults, exceptions, subject_codes, []);
+create_subject_headmodels(paths, filenames, defaults, exceptions, subject_codes);
 
 % Source-reconstruct unimodal data (passive - can run in the background)
-source_reconstruct_unimodal(paths, filenames, defaults, exceptions, trialcodes, subject_codes, [], []);
+source_reconstruct_unimodal(paths, filenames, defaults, exceptions, trialcodes, subject_codes, []);
 
 % Get group-level voxels (interactive user input required)
 voxel_table = extract_unimodal_group_peak_voxels(paths, filenames, defaults, exceptions, subject_codes);
 
 % Source-reconstruct multimodal data and apply sign flipping (interactive user input required)
-source_reconstruct_multimodal(paths, filenames, defaults, exceptions, voxel_table, [], []);
+source_reconstruct_multimodal(paths, filenames, defaults, exceptions, voxel_table, subject_codes);
 
 % Backsort trials; then, visualize grand-average ERPs, phase distributions, and realigned accuracy trends
 data_for_stats = backsort_trials_by_phase(paths, filenames, defaults, trialcodes, subject_codes);

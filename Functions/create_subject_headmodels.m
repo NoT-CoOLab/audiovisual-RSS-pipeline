@@ -1,4 +1,4 @@
-function create_subject_headmodels(paths, filenames, defaults, exceptions, subject_codes, subset)
+function create_subject_headmodels(paths, filenames, defaults, exceptions, subjects_to_process)
 % CREATE_SUBJECT_HEADMODELS - Compute subject-specific leadfields
 % This uses Fieldtrip's default MRI and BEM structures, in the absence of subject-specific MRI scans.
 % It requires one file per subject containing digitized electrode positions (e.g., Polhemus Fastrack).
@@ -11,8 +11,7 @@ function create_subject_headmodels(paths, filenames, defaults, exceptions, subje
 %   filenames (struct): Study-specific filenames, including .digitize, .uni.preproc, .leadfield, .elec_aligned
 %   defaults (struct): Default project parameters including .vol, .lay, .grid, .vox
 %   exceptions (struct): Study-specific exceptions, including .digitize 
-%   subject_codes (array of str): One string per subject code, for all study subjects
-%   subset (array of str): One string per subject code, for a subset of subjects to analyse. If empty, defaults to subject_codes
+%   subjects_to_process (array of str): One string per subject code, for all study subjects (subject_codes) or a subset of subjects to analyse
 %
 % Outputs (saved to disk):
 %   elec_ft (struct): Each subject's electrode structure aligned to the headmodel
@@ -32,13 +31,6 @@ bem_fid.unit    = 'mm';
 
 
 %% Process subjects
-
-% Select a subset of subjects if specified
-if isempty(subset)
-    subjects_to_process = subject_codes;
-else
-    subjects_to_process = subset;
-end
 
 % To catch any errors
 subjects_failed = [];

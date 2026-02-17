@@ -1,11 +1,11 @@
-function output_norm = normalize_output(data_trials, power_or_itpc, foi, normalize)
+function output_norm = normalize_output(data_trials, power_or_itpc, defaults, normalize)
 % NORMALIZE_OUTPUT - Normalize ITPC or power values for better comparison across subjects
 % This handles input data regardless of whether they have been averaged by time / freq / trial / channel or not
 %
 % Inputs:
 %   data_trials (struct): Fieldtrip data structure with data for multiple trials
 %   power_or_itpc (struct): Output of either compute_power() or compute_itpc()
-%   foi (double): Frequency of interest, usually the stimulation frequency 
+%   defaults (struct): Default project variables, including .foi, .seed, .baseline
 %   normalize (ch): 'baseline' for baseline normalization; 'shuffle' for a permuted randomized normalization; 'balanced' for a deterministic balanced jitter across trials
 %
 % Outputs:
@@ -42,8 +42,8 @@ if strcmp(normalize, 'shuffle')
     % This minimizes output variability due to the randomly shuffled data used to normalize
 
     % Define randomisation method
-    seed = 0; rng(seed); % this ensures replicability and same random order for all subjects; the choice of seed should not matter given enough permutations
-    n_permutations = 10; % TODO: update this value after systematic testing
+    rng(defaults.seed); % this ensures replicability and same random order for all subjects; the choice of seed should not matter given enough permutations
+    n_permutations = 10; % TODO: update this value (defaults struct) after systematic testing
     output_permutations = cell(1,n_permutations); % a cell to handle inputs of varying dimensions
 
     % Get the true powerspectrum and check if the dimensions are handled
@@ -56,14 +56,14 @@ if strcmp(normalize, 'shuffle')
 
     for i = 1:n_permutations
         % Shuffle the data
-        shuffled_data_i = shuffle_data(data_trials, foi);
+        shuffled_data_i = shuffle_data(data_trials, defaults.foi);
     
         % Compute power or itpc for the shuffled data akin to the non-shuffled data
         if output_type == "powspctrm"
-            output_shuffled_struct = compute_power(shuffled_data_i, foi, true, avg_time_freq); % always averaged across trials to mitigate noise 
+            output_shuffled_struct = compute_power(shuffled_data_i, defaults.foi, true, avg_time_freq); % always averaged across trials to mitigate noise 
             output_shuffled_i = output_shuffled_struct.powspctrm;
         elseif output_type == "itpc"
-            output_shuffled_struct = compute_itpc(shuffled_data_i, foi, avg_time_freq); % always averaged across trials by definition
+            output_shuffled_struct = compute_itpc(shuffled_data_i, defaults.foi, avg_time_freq); % always averaged across trials by definition
             output_shuffled_i = output_shuffled_struct.itpc;
         end
     
@@ -83,16 +83,14 @@ if strcmp(normalize, 'shuffle')
 %% Option 2: baseline normalization
 
 elseif strcmp(normalize, 'baseline') 
-    t0 = -1.75;
-    t1 = -0.25;
     cfg = [];
-    cfg.baseline     = [t0 t1];  
+    cfg.baseline     = defaults.baseline;
     cfg.baselinetype = 'relchange'; % relative change from baseline: data - baseline ./ baseline     
     cfg.parameter = output_type;
 
     % Check if the baseline exists
-    if min(power_or_itpc.time) > t0
-        fprintf('WARNING: There is no valid baseline; power could not be normalized!')
+    if min(power_or_itpc.time) > defaults.baseline(1)
+        fprintf('WARNING: The input data starts at %d, but the defined baseline period starts at %d. \nOutput could not be normalized!', min(power_or_itpc.time), defaults.baseline(1))
         output_norm = [];
     else
         % Normalize by the baseline
@@ -124,7 +122,7 @@ elseif strcmp(normalize, 'balanced')
     end
 
     fs = data_trials.fsample;
-    t_cycle = 1/foi;  half_t = t_cycle/2;
+    t_cycle = 1/defaults.foi;  half_t = t_cycle/2;
 
     n_bins = 10; % bins 
     n_iterations = n_bins; % regimes
@@ -154,10 +152,10 @@ elseif strcmp(normalize, 'balanced')
 
         % Compute power or itpc for the shifted data
         if output_type == "powspctrm"
-            output_jittered_struct = compute_power(jittered_data, foi, true, avg_time_freq);
+            output_jittered_struct = compute_power(jittered_data, defaults.foi, true, avg_time_freq);
             output_jittered_temp  = output_jittered_struct.powspctrm;
         elseif output_type == "itpc"
-            output_jittered_struct = compute_itpc(jittered_data, foi, avg_time_freq);
+            output_jittered_struct = compute_itpc(jittered_data, defaults.foi, avg_time_freq);
             output_jittered_temp  = output_jittered_struct.itpc;
         end
 

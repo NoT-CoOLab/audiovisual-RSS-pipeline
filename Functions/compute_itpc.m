@@ -1,9 +1,9 @@
-function itpc = compute_itpc(data, foi, avg_time_freq)
+function itpc = compute_itpc(data, defaults, avg_time_freq)
 % COMPUTE_ITPC - Compute the inter-trial phase coherence (Fourier)
 % 
 % Inputs:
 %   data (struct): Sensor or source data for multiple trials
-%   foi (double): Frequency of interest, usually the stimulation frequency 
+%   defaults (struct): Default project variables, including .foi_steps_pow_itpc, .foi_band, .toi_band
 %   avg_time_freq (bool): Decision whether to average across times & frequencies of interest (one value per trial) 
 % 
 % Outputs:
@@ -12,8 +12,8 @@ function itpc = compute_itpc(data, foi, avg_time_freq)
 % Fourier coefficients for the full trial length & freq range
 cfg=[];
 cfg.output='fourier';
-cfg.toi= -2:0.05:4; %in seconds
-cfg.foi= (foi-1):0.5:(foi+1);
+cfg.toi= defaults.toi_steps_pow_itpc;
+cfg.foi= defaults.foi_steps_pow_itpc;
 
 if foi < 8.0 % for theta: morlet wavelets
     cfg.method = 'wavelet';
@@ -42,7 +42,7 @@ itpc.itpc=squeeze(abs(mean(phase_angle,1))); % TODO: check why mean and not sum
 %% Get a single value across time and frequency if desired
 
 if avg_time_freq==true
-    itpc = average_time_freq(itpc, foi);
+    itpc = average_time_freq(itpc, defaults);
 end
 
 end

@@ -8,7 +8,7 @@ function data_for_stats = backsort_trials_by_phase(paths, filenames, defaults, t
 %   filenames (struct): Study-specific filenames, including .multi.source_ROIs
 %   defaults (struct): Default project variables, including .backsort_bandpass_freqs, .seed, .nperm_beh_std, .alpha
 %   trialcodes (struct): Study-specific numeric codes for the unimodal trial conditions, with one fieldname .uni.(cond) per condition
-%   subject_codes (array of str): One string per subject code, for all study subjects
+%   subject_codes (array of str): One string per subject code, for *all* study subjects
 %
 % Outputs:
 %   data_for_stats (table): Comprehensive table for statistical analyses
@@ -75,8 +75,8 @@ for i = 1:numel(subject_codes)
         source_vis_angle = ft_preprocessing(cfg, source_vis_filt);
 
         % Compute the true phase difference between the visual and auditory sources, with Rayleigh test
-        phase_diffs_correct = compute_trial_phase_diff(source_aud_angle, source_vis_angle, trialcodes, 'correct');
-        phase_diffs_incorrect = compute_trial_phase_diff(source_aud_angle, source_vis_angle, trialcodes, 'incorrect');
+        phase_diffs_correct = compute_trial_phase_diff(source_aud_angle, source_vis_angle, defaults, trialcodes, 'correct');
+        phase_diffs_incorrect = compute_trial_phase_diff(source_aud_angle, source_vis_angle, defaults, trialcodes, 'incorrect');
         phase_diffs_all_trials = [phase_diffs_correct; phase_diffs_incorrect];
 
         % Optional: reject trials that don't pass the Rayleigh test (no significant phase preference)
@@ -133,16 +133,16 @@ for i = 1:numel(subject_codes)
         %% Compute trial-level power to add to output table
 
         % Get normalized evoked power at 40 Hz at the visual ROI per trial 
-        power_vis = compute_power(source_ROI_vis, defaults.foi, false, false); % not bandpass-filtered
-        power_vis_norm = normalize_output(source_ROI_vis, power_vis, defaults.foi, 'baseline');
+        power_vis = compute_power(source_ROI_vis, defaults, false, false); % not bandpass-filtered
+        power_vis_norm = normalize_output(source_ROI_vis, power_vis, defaults, 'baseline');
 
         % Get normalized evoked power at 40 Hz at the auditory ROI per trial
-        power_aud = compute_power(source_ROI_aud, defaults.foi, false, false); % not bandpass-filtered
-        power_aud_norm = normalize_output(source_ROI_aud, power_aud, defaults.foi, 'baseline');
+        power_aud = compute_power(source_ROI_aud, defaults, false, false); % not bandpass-filtered
+        power_aud_norm = normalize_output(source_ROI_aud, power_aud, defaults, 'baseline');
 
         % Average across time & frequency, if baseline normalization was chosen
-        power_vis_norm = average_time_freq(power_vis_norm, defaults.foi);
-        power_aud_norm = average_time_freq(power_aud_norm, defaults.foi);
+        power_vis_norm = average_time_freq(power_vis_norm, defaults);
+        power_aud_norm = average_time_freq(power_aud_norm, defaults);
 
         % Match trial numbers to power values (in case of any missing trials)
         nr_trials = length(power_vis_norm.trialinfo); % total number of sorted trials

@@ -1,4 +1,4 @@
-function source_reconstruct_unimodal(paths, filenames, defaults, exceptions, trialcodes, subject_codes, conditions, subset)
+function source_reconstruct_unimodal(paths, filenames, defaults, exceptions, trialcodes, subjects_to_process, conditions)
 % SOURCE_RECONSTRUCT_UNIMODAL - Reconstruct unimodal data at the source level
 % This loads data from create_subject_headmodels() and reconstructs EEG data from all specified unimodal conditions (e.g., visual, auditory)
 % at the source level. It stores the source-level time series data and source plots per subject.
@@ -9,10 +9,9 @@ function source_reconstruct_unimodal(paths, filenames, defaults, exceptions, tri
 %   defaults (struct): Default project parameters including .vol,  .foi, .foi_band, .toi_band, .lay
 %   exceptions (struct): Study-specific exceptions, including .digitize, .conditions
 %   trialcodes (struct): Study-specific numeric codes for the unimodal trial conditions, with one fieldname .uni.(cond) per condition
-%   subject_codes (array of str): One string per subject code, for all study subjects
+%   subjects_to_process (array of str): One string per subject code, for all study subjects (subject_codes) or a subset of subjects to analyse
 %   conditions (cell): A cell array containing abbreviated unimodal conditions as characters, if only some conditions are 
 %                      to be processed. If empty, defaults to the fieldnames of trialcodes.uni
-%   subset (array of str): One string per subject code, for a subset of subjects to analyse. If empty, defaults to subject_codes
 %
 % Outputs (saved to disk):
 %   grid_sl (struct): The leadfield grid from create_subject_headmodels() but Laplacian-transformed
@@ -32,7 +31,7 @@ paths.outputs.uni_vis_whole = setup_dir(fullfile(paths.outputs.uni, 'vis', 'whol
 paths.outputs.uni_vis_voxels = setup_dir(fullfile(paths.outputs.uni, 'vis', 'peak-voxels'), true);
 
 
-%% Process selected subjects & conditions
+%% Loop through subjects & conditions
 
 % If no conditions were preselected, source-reconstruct all available unimodal conditions
 % This saves time (as opposed to rerunning this entire function separately for all conditions), as loading the preproc_data is what takes longest
@@ -40,18 +39,8 @@ if isempty(conditions)
     conditions = fieldnames(trialcodes.uni);
 end
 
-% Select a subset of subjects if specified
-if isempty(subset)
-    subjects_to_process = subject_codes;
-else
-    subjects_to_process = subset;
-end
-
 % To catch any errors
 subjects_failed = [];
-
-
-%% Loop through subjects
 
 for s = subjects_to_process
 
@@ -143,12 +132,12 @@ for s = subjects_to_process
                     %% Plot raw vs CSD
 
 %                     % Get raw power and baseline-normalize it
-%                     power_raw = compute_power(preproc_data_cond, defaults.foi, true, false);
-%                     power_raw_norm = normalize_output([], power_raw, defaults.foi, 'baseline');
+%                     power_raw = compute_power(preproc_data_cond, defaults, true, false);
+%                     power_raw_norm = normalize_output([], power_raw, defaults, 'baseline');
 % 
 %                     % Get SCD-transformed power and baseline-normalize it
-%                     power_scd = compute_power(scd, defaults.foi, true, false);
-%                     power_scd_norm = normalize_output([], power_scd, defaults.foi, 'baseline');
+%                     power_scd = compute_power(scd, defaults, true, false);
+%                     power_scd_norm = normalize_output([], power_scd, defaults, 'baseline');
 % 
 %                     % Compute difference between them
 %                     cfg = [];
@@ -210,8 +199,8 @@ for s = subjects_to_process
             [source_trials, ~] = beamformer(data_for_lcmv, [], elec_for_lcmv, grid_for_lcmv, defaults.vol.vol, []);
 
             % Compute power at source level (trial-level, avg of time & freq) and normalize it by the baseline
-            power_source = compute_power(source_trials, defaults.foi, true, false);
-            power_source_norm = normalize_output([], power_source, defaults.foi, 'baseline');
+            power_source = compute_power(source_trials, defaults, true, false);
+            power_source_norm = normalize_output([], power_source, defaults, 'baseline');
 
             % Average across time & frequency, if baseline normalization was chosen
             power_source_norm = average_time_freq(power_source_norm, defaults);
@@ -222,8 +211,8 @@ for s = subjects_to_process
 
             % NOTE: computing the ITPC takes longer than power; comment this part out if irrelevant to your analyses
             % Compute ITPC at source level (trial-level, avg of time & freq) and normalize it by shuffled data
-            itpc_source = compute_itpc(source_trials, defaults.foi, false);
-            itpc_source_norm = normalize_output(source_trials, itpc_source, defaults.foi, 'baseline');
+            itpc_source = compute_itpc(source_trials, defaults, false);
+            itpc_source_norm = normalize_output(source_trials, itpc_source, defaults, 'baseline');
 
             % Average across time & frequency, if baseline normalization was chosen
             itpc_source_norm = average_time_freq(itpc_source_norm, defaults);

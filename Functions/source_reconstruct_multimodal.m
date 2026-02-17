@@ -1,4 +1,4 @@
-function source_reconstruct_multimodal(paths, filenames, defaults, exceptions, voxel_table, subject_codes, subset)
+function source_reconstruct_multimodal(paths, filenames, defaults, exceptions, voxel_table, subjects_to_process)
 % SOURCE_RECONSTRUCT_MULTIMODAL - Reconstruct multimodal data at the source level
 % This loads data from create_subject_headmodels() and extract_unimodal_group_peak_voxels()
 % to reconstruct multimodal encoding data at the three source ROIs (auditory left/right and visual).
@@ -11,8 +11,7 @@ function source_reconstruct_multimodal(paths, filenames, defaults, exceptions, v
 %   defaults (struct): Default project parameters including .foi, .lcmv_bandpass_freqs, .lay, .vol
 %   exceptions (struct): Study-specific exceptions, including .digitize
 %   voxel_table (table): Output of extract_unimodal_group_peak_voxels()
-%   subject_codes (array of str): One string per subject code, for all study subjects
-%   subset (array of str): One string per subject code, for a subset of subjects to analyse. If empty, defaults to subject_codes
+%   subjects_to_process (array of str): One string per subject code, for all study subjects (subject_codes) or a subset of subjects to analyse
 %
 % Outputs (saved to disk):
 %    source_ROI* (struct): One struct per ROI; trial-level time series data reconstructed at each identified ROI
@@ -27,20 +26,10 @@ paths.outputs.multi_before_flip = setup_dir(fullfile(paths.outputs.multi, 'sign-
 paths.outputs.multi_after_flip = setup_dir(fullfile(paths.outputs.multi, 'sign-flipping', 'after-flip'), true); 
 
 
-%% Process selected subjects
-
-% Select a subset of subjects if specified
-if isempty(subset)
-    subjects_to_process = subject_codes;
-else
-    subjects_to_process = subset;
-end
+%% Loop through subjects
 
 % To catch any errors
 subjects_failed = [];
-
-
-%% Loop through subjects
 
 for s = subjects_to_process
 
@@ -184,7 +173,7 @@ for s = subjects_to_process
 
         % Plot the time series (only relevant for theta)
         if defaults.foi < 8.0
-            plot_source_time_series(subj_code, defaults.foi, source_ROI_aud_left, source_ROI_aud_right, source_ROI_vis, 90, 'before realign');
+            plot_source_time_series(subj_code, defaults, source_ROI_aud_left, source_ROI_aud_right, source_ROI_vis, 90, 'before realign');
         end
 
         %% Manual sign flipping
@@ -239,7 +228,7 @@ for s = subjects_to_process
 
         % Plot the flipped time series (only relevant for theta)
         if defaults.foi < 8.0
-            plot_source_time_series(subj_code, defaults.foi, source_ROI_aud_left, source_ROI_aud_right, source_ROI_vis, 90, 'after realign');
+            plot_source_time_series(subj_code, defaults, source_ROI_aud_left, source_ROI_aud_right, source_ROI_vis, 90, 'after realign');
         end
 
         % Save the source-level, flipped data for each ROI

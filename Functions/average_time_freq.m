@@ -4,7 +4,7 @@ function data_avg = average_time_freq(data, defaults)
 %
 % Inputs:
 %   data (struct): Fieldtrip data structure for evoked power or itpc
-%   defaults (struct): Study-specific parameter values incl. foi and toi
+%   defaults (struct): Default project variables, including .foi_band, .toi_band
 %
 % Outputs:
 %   data_avg (struct): The same Fieldtrip data structure, but averaged across time and frequency
