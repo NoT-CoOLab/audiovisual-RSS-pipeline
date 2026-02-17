@@ -44,6 +44,7 @@ addpath(genpath(paths.code));
     % this pipeline. Output folders are created by the script (see above / within the larger functions)
 %% ADD: If we want to keep it all in BIDS, we should name it rawData and preprocData instead of raw and derivative
     % LH: The folders? Could do
+    % EM: But BIDS uses the derivative folder for the preproc data, no?
 
 % Initialize Fieldtrip
 paths.fieldtrip.base = setup_fieldtrip;
