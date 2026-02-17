@@ -20,33 +20,34 @@
 clear; close
 
 % Define project-specific paths
-paths.code = '\\analyse7\Project0417\code_GitHub\audiovisual-RSS-pipeline\'; % contains this script and all functions called by it
-paths.data.raw = '\\analyse7\Project0417\raw\'; % one subfolder per subject, named sub-[subject code]; each with two subfolders, 'beh' and 'eeg'
-paths.data.derivative = '\\analyse7\Project0417\derivative_Laura\'; % one subfolder per subject, named sub-[subject code]; each with two subfolders, 'beh' and 'eeg'
-paths.outputs.all = '\\analyse7\Project0417\outputs_Laura'; % output subfolders will be created in this directory
-paths.outputs.uni = fullfile(paths.outputs.all, '\unimodal\'); % for unimodal condition outputs
-paths.outputs.multi = fullfile(paths.outputs.all, '\multimodal\'); % for unimodal condition outputs
+paths.project_folder = 'T:\longevity_2024';
+paths.code = 'C:\Users\eleonorm\OneDrive - University of Glasgow\Documents\GitHub\CooLab\audiovisual-RSS-pipeline'; % contains this script and all functions called by it
+paths.data.raw = fullfile(paths.project_folder, 'raw'); % one subfolder per subject, named sub-[subject code]; each with two subfolders, 'beh' and 'eeg'
+paths.data.derivative = fullfile(paths.project_folder, 'derivatives'); % one subfolder per subject, named sub-[subject code]; each with two subfolders, 'beh' and 'eeg'
+paths.outputs.all = fullfile(paths.project_folder, 'outputs'); % output subfolders will be created in this directory
+paths.outputs.uni = fullfile(paths.outputs.all, 'unimodal'); % for unimodal condition outputs
+paths.outputs.multi = fullfile(paths.outputs.all, 'multimodal'); % for unimodal condition outputs
 
 % Start with default MATLAB paths to avoid the unintended use of unrelated functions
-restoredefaultpath; % this removes all custom paths added by the user
+%restoredefaultpath; % this removes all custom paths added by the user
 
 % Add code folder with subfolders to the MATLAB path
 addpath(genpath(paths.code));
 
 % Initialize Fieldtrip
 paths.fieldtrip.base = setup_fieldtrip;
-paths.fieldtrip.headmodel = fullfile(paths.fieldtrip.base, 'template', 'headmodel\'); % default headmodel, in the absence of subject MRI scans
+paths.fieldtrip.headmodel = fullfile(paths.fieldtrip.base, 'template', 'headmodel'); % default headmodel, in the absence of subject MRI scans
 
 % Add Circular Stats toolbox to path
-paths.circstats = 'C:\Users\lauraha\AppData\Roaming\MathWorks\MATLAB Add-Ons\Collections\Circular Statistics Toolbox (Directional Statistics)';
+paths.circstats = 'C:\Users\eleonorm\AppData\Roaming\MathWorks\MATLAB Add-Ons\Collections\Circular Statistics Toolbox (Directional Statistics)';
 addpath(paths.circstats)
 
 % Load default Fieldtrip variables
 defaults.mri = load(fullfile(paths.fieldtrip.headmodel, 'standard_mri'), 'mri'); % MRI template, in mm
 defaults.vol = load(fullfile(paths.fieldtrip.headmodel, 'standard_bem'), 'vol'); % boundary element model, in mm
-defaults.grid = load("\\analyse7\Project0417\template\grid.mat");
+defaults.grid = load("F:\template\grid.mat");
 cfg = []; cfg.layout='biosemi128'; defaults.lay = ft_prepare_layout(cfg, []); clearvars cfg;
-defaults.atlas = ft_read_atlas('\\analyse7\Project0417\template\ROI_MNI_V4.nii', 'format', 'aal', 'labelfile', '\\analyse7\Project0417\template\ROI_MNI_V4.txt');
+defaults.atlas =  ft_read_atlas(fullfile(paths.fieldtrip.base,'template','atlas','aal','ROI_MNI_V4.nii'), 'format', 'aal', 'labelfile', fullfile(paths.fieldtrip.base,'template','atlas','aal','ROI_MNI_V4.txt'));
 
 % Ensure the main output folders exist
 [~] = setup_dir(paths.outputs.all, false); % false = without a subfolder labelled as today's date
@@ -55,7 +56,7 @@ defaults.atlas = ft_read_atlas('\\analyse7\Project0417\template\ROI_MNI_V4.nii',
 
 % Define filenames used for all subjects
 filenames.digitize = '_elec_pos_trim.pos'; % obtained from Polhemus
-filenames.uni.preproc = '_unimodal_preprocessed'; % this assumes all unimodal conditions are in one EEG file
+filenames.uni.preproc = '_task-uni_preprocessed_fs-512'; % this assumes all unimodal conditions are in one EEG file
 filenames.uni.source_power = '_power-source-norm'; % output of source_reconstruct_unimodal(), one per unimodal condition
 filenames.uni.source_itpc = '_itpc-source-norm'; % output of source_reconstruct_unimodal(), one per unimodal condition
 filenames.multi.preproc = '_multimodal-encoding_preprocessed'; % this assumes a file with only encoding data, not encoding + recall
@@ -65,26 +66,25 @@ filenames.leadfield = '_grid'; % output of create_subject_headmodels()
 filenames.leadfield_sl = '_grid_sl_finite'; % output of source_reconstruct_unimodal()
 
 % Define trial codes matching those in the data structure field 'trialinfo'
-trialcodes.uni.aud = 1;
-trialcodes.uni.vis = 2;
-trialcodes.uni.blk = 3;
+trialcodes.uni.aud = 65284; % 'all'
+trialcodes.uni.vis = 'all';
 trialcodes.beh.correct = 1;
 trialcodes.beh.incorrect = 0;
 
 % Define subject codes as strings (not char, else they merge into one string)
-subject_codes = string(1:24); % e.g. ["101","102","103"...], or ["con1","con2","exp1"...]
+subject_codes = get_subjects_list(paths); % e.g. ["101","102","103"...], or ["con1","con2","exp1"...]
 
 % Define experimental stimulation frequency
-stim_freq = 40.0; % float
+stim_freq = 4.0; % float
 
 % Mark exceptions (leave the sub-structures empty if no exceptions occurred)
 exceptions.digitize = {}; % subjects for whom any electrodes were wrongly digitized 
-exceptions.digitize = {'3' {'D32'}}; % a cell with column 1 = subject codes as char, and column 2 = one cell per subject with electrode names as char, e.g. {'3' {'D32'}; '10' {'A1','B12'}}
+% exceptions.digitize = {'3' {'D32'}}; % a cell with column 1 = subject codes as char, and column 2 = one cell per subject with electrode names as char, e.g. {'3' {'D32'}; '10' {'A1','B12'}}
 
 exceptions.conditions = {}; % subjects who lack data in a certain condition
-exceptions.conditions.uni.vis = {'13'}; % fieldname = abbreviated condition name; value = a cell of chars
-exceptions.conditions.uni.blk = {'13'}; % fieldname = abbreviated condition name; value = a cell of chars
-exceptions.conditions.uni.aud = {};
+% exceptions.conditions.uni.vis = {'13'}; % fieldname = abbreviated condition name; value = a cell of chars
+% exceptions.conditions.uni.blk = {'13'}; % fieldname = abbreviated condition name; value = a cell of chars
+% exceptions.conditions.uni.aud = {};
 
 
 %% Run the source reconstruction pipeline

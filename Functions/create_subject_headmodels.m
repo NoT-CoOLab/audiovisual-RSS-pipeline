@@ -59,11 +59,11 @@ for s = subjects_to_process
 
     % Subject-specific input paths
     subj_code = char(s); % Get subject code as a char for compatibility with filenames
-    paths_subj.raw.eeg = fullfile(paths.data.raw, ['sub-' subj_code], 'eeg\');
-    paths_subj.derivative.eeg = fullfile(paths.data.derivative, ['sub-' subj_code], 'eeg\');
+    paths_subj.raw.eeg = fullfile(paths.data.raw, subj_code, 'eeg');
+    paths_subj.derivative.eeg = fullfile(paths.data.derivative, subj_code, 'eeg');
 
     % Load the file containing individually digitized electrode positions
-    filename_subj_digitize = [paths_subj.raw.eeg, 'sub-', subj_code, filenames.digitize]; 
+    filename_subj_digitize = fullfile(paths_subj.raw.eeg, [subj_code, filenames.digitize]); 
     elec_cm = ft_read_sens(filename_subj_digitize); % this subject's digitized electrode structure, in cm
     elec_mm = ft_convert_units(elec_cm, 'mm'); % Match elec units to vol units
 
@@ -137,16 +137,16 @@ for s = subjects_to_process
     grid_sourcemodel = ft_prepare_sourcemodel(cfg);
 
     % Optional: visualize modeled gridpoints inside the brain
-%     figure;
-%     ft_plot_mesh(grid_sourcemodel.pos(grid_sourcemodel.inside,:))
-%     ft_plot_mesh(vol_cm.bnd(1), 'facecolor',[0.2 0.2 0.2], 'facealpha', 0.3, 'edgecolor', [1 1 1], 'edgealpha', 0.05);
-%     ft_plot_mesh(vol_cm.bnd(2),'edgecolor','none','facealpha',0.4);
-%     ft_plot_mesh(vol_cm.bnd(3),'edgecolor','none','facecolor',[0.4 0.6 0.4],'facealpha',0.6);
+    % figure;
+    % ft_plot_mesh(grid_sourcemodel.pos(grid_sourcemodel.inside,:))
+    % ft_plot_mesh(vol_cm.bnd(1), 'facecolor',[0.2 0.2 0.2], 'facealpha', 0.3, 'edgecolor', [1 1 1], 'edgealpha', 0.05);
+    % ft_plot_mesh(vol_cm.bnd(2),'edgecolor','none','facealpha',0.4);
+    % ft_plot_mesh(vol_cm.bnd(3),'edgecolor','none','facecolor',[0.4 0.6 0.4],'facealpha',0.6);
 
 
     %% Load unimodal preprocessed data
 
-    load([paths_subj.derivative.eeg 'sub-' subj_code filenames.uni.preproc], 'preproc_data');
+    load(fullfile(paths_subj.raw.eeg, [subj_code filenames.uni.preproc]), 'preproc_data');
 
     % Exception: remove wrongly digitized electrodes from the preproc_data structure as well
     if ~isempty(exceptions.digitize) && any(strcmp(subj_code, exceptions.digitize(:,1)))
@@ -166,8 +166,10 @@ for s = subjects_to_process
 
 
     %% Save subject-specific variables
-    save([paths_subj.derivative.eeg 'sub-' subj_code filenames.elec_aligned], 'elec_ft') 
-    save([paths_subj.derivative.eeg 'sub-' subj_code filenames.leadfield], 'grid')
+    output_dir = fullfile(paths_subj.derivative.eeg);
+    [~] = setup_dir(output_dir, false);
+    save(fullfile(output_dir, [subj_code filenames.elec_aligned]), 'elec_ft') 
+    save(fullfile(output_dir, [subj_code filenames.leadfield]), 'grid')
 
     fprintf('\n✅ Subj %s processed successfully.\n', subj_code)
 

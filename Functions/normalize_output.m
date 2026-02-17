@@ -96,5 +96,85 @@ elseif strcmp(normalize, 'baseline')
         output_norm = ft_freqbaseline(cfg, power_or_itpc);
     end
 
+
+%% Option 3: Balanced control (jitter-based)
+% Destroys phase coherence while preserving signal characteristics
+% same pattern of random permutations but using deterministic balanced
+% jitter regimes
+
+elseif strcmp(normalize, 'balanced')
+    
+    % Check if the input is a power or ITPC struct
+    output_type = check_if_power_or_itpc(power_or_itpc);
+    
+    % Check if values have been averaged across time and frequency
+    if (length(power_or_itpc.time) > 1) || (length(power_or_itpc.freq) > 1)
+        avg_time_freq = false;
+    else
+        avg_time_freq = true;
+    end
+    
+    % Get the true powerspectrum and check if the dimensions are handled
+    output_true = power_or_itpc.(output_type); % the real value(s) to be normalized
+    if ndims(output_true) > 2
+        fprintf("\n⚠ A powspctrm/itpc with more than 2 dimensions is not yet handled by normalize_output() ⚠\n")
+        output_norm = [];
+        return
+    end
+
+    fs = data_trials.fsample;
+    t_cycle = 1/foi;  half_t = t_cycle/2;
+
+    n_bins = 10; % bins 
+    n_iterations = n_bins; % regimes
+
+    % symmetric bin centers in seconds
+    edges_s   = linspace(-half_t, +half_t, n_bins+1);
+    centers_s = (edges_s(1:end-1) + edges_s(2:end))/2;
+    bin_shift_samp = round(centers_s * fs);     % 1 x n_bins
+
+    n_trials = numel(data_trials.trial);
+    
+    % create latin square
+    bins = zeros(n_trials, n_iterations);
+    for iter = 1:n_iterations
+        bins(:,iter) = mod((0:n_trials-1) + (iter-1), n_bins) + 1;
+    end
+
+    output_jittered = cell(1, n_iterations);
+
+    for iter = 1:n_iterations
+
+        % Convert to per-trial shifts
+        shifts_iter = bin_shift_samp(bins(:,iter));
+
+        % Apply jitter to samples
+        jittered_data = apply_circshift_trials(data_trials, shifts_iter);
+
+        % Compute power or itpc for the shifted data
+        if output_type == "powspctrm"
+            output_jittered_struct = compute_power(jittered_data, foi, true, avg_time_freq);
+            output_jittered_temp  = output_jittered_struct.powspctrm;
+        elseif output_type == "itpc"
+            output_jittered_struct = compute_itpc(jittered_data, foi, avg_time_freq);
+            output_jittered_temp  = output_jittered_struct.itpc;
+        end
+
+        % Normalize true output by shuffled output and store
+        output_jittered{iter} = (output_true - output_jittered_temp) ./ output_jittered_temp; % A./B divides each element of A by B (if an integer) or the corresponding element of B (if an array of the same size)
+
+    end
+    
+    % Average control across iterations
+    output_dims = ndims(output_jittered{1});
+    jittered_matrix = cat(output_dims+1,  output_jittered{:});
+    control_std  = std(jittered_matrix, 0, output_dims+1);
+
+    % Contrast (maybe we should use dB for power for stability?)
+    % Average across permutations and store in a structure equivalent to the input structure
+    output_norm = power_or_itpc; % the output structure
+    output_norm.(output_type) = mean(jittered_matrix, output_dims+1); % mean across the extra dimension
+    
+    plot_balanced_regimes(output_jittered_temp, defaults, grid, 'powspctrm', 1:10);
 end
 end
