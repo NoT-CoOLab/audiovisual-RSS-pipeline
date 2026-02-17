@@ -43,7 +43,7 @@ if strcmp(normalize, 'shuffle')
 
     % Define randomisation method
     rng(defaults.seed); % this ensures replicability and same random order for all subjects; the choice of seed should not matter given enough permutations
-    n_permutations = 10; % TODO: update this value (defaults struct) after systematic testing
+    n_permutations = 100; % TODO: update this value (defaults struct) after systematic testing
     output_permutations = cell(1,n_permutations); % a cell to handle inputs of varying dimensions
 
     % Get the true powerspectrum and check if the dimensions are handled
@@ -60,10 +60,10 @@ if strcmp(normalize, 'shuffle')
     
         % Compute power or itpc for the shuffled data akin to the non-shuffled data
         if output_type == "powspctrm"
-            output_shuffled_struct = compute_power(shuffled_data_i, defaults.foi, true, avg_time_freq); % always averaged across trials to mitigate noise 
+            output_shuffled_struct = compute_power(shuffled_data_i, defaults, true, avg_time_freq); % always averaged across trials to mitigate noise 
             output_shuffled_i = output_shuffled_struct.powspctrm;
         elseif output_type == "itpc"
-            output_shuffled_struct = compute_itpc(shuffled_data_i, defaults.foi, avg_time_freq); % always averaged across trials by definition
+            output_shuffled_struct = compute_itpc(shuffled_data_i, defaults, avg_time_freq); % always averaged across trials by definition
             output_shuffled_i = output_shuffled_struct.itpc;
         end
     
@@ -152,10 +152,10 @@ elseif strcmp(normalize, 'balanced')
 
         % Compute power or itpc for the shifted data
         if output_type == "powspctrm"
-            output_jittered_struct = compute_power(jittered_data, defaults.foi, true, avg_time_freq);
+            output_jittered_struct = compute_power(jittered_data, defaults, true, avg_time_freq);
             output_jittered_temp  = output_jittered_struct.powspctrm;
         elseif output_type == "itpc"
-            output_jittered_struct = compute_itpc(jittered_data, defaults.foi, avg_time_freq);
+            output_jittered_struct = compute_itpc(jittered_data, defaults, avg_time_freq);
             output_jittered_temp  = output_jittered_struct.itpc;
         end
 
