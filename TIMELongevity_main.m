@@ -51,8 +51,8 @@ paths.fieldtrip.base = setup_fieldtrip;
 paths.fieldtrip.headmodel = fullfile(paths.fieldtrip.base, 'template', 'headmodel'); % default headmodel, in the absence of subject MRI scans
 
 % Add Circular Stats toolbox to path
-paths.circstats = 'C:\Users\lauraha\AppData\Roaming\MathWorks\MATLAB Add-Ons\Collections\Circular Statistics Toolbox (Directional Statistics)';
-addpath(paths.circstats)
+% paths.circstats = 'C:\Users\eleonorm\AppData\Roaming\MathWorks\MATLAB Add-Ons\Collections\Circular Statistics Toolbox (Directional Statistics)';
+% addpath(paths.circstats)
 
 
 %% Setup defaults
