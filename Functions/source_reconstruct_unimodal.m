@@ -62,21 +62,21 @@ for s = subjects_to_process
             cond = conditions{i,1}; % condition abbreviation as char
 
             % Handle exception: no data available for a given subject in a given condition
-            if any(strcmp(cond, fieldnames(exceptions.conditions.uni))) && ~isempty(exceptions.conditions.uni.(cond))
-                if any(strcmp(subj_code, exceptions.conditions.uni.(cond)(:)))
+             if isfield(exceptions, 'conditions') && isfield(exceptions.conditions, 'uni') ...
+                    && isfield(exceptions.conditions.uni, cond)
+
+                skip_list = exceptions.conditions.uni.(cond);
+
+                if ~isempty(skip_list) && any(strcmp(subj_code, string(skip_list)))
                     fprintf('\nEXCEPTION - subj %s: skipping unimodal %s condition\n', subj_code, cond);
                     continue
                 end
             end
             
             % Load appropriate preprocessed file based on modality
-            % EXCEPTION: Visual uses multimodal file for the reconstruction (unimodal visual data not available)
-            if strcmp('aud', cond)
-                load([paths_subj.derivative.eeg  subj_code filenames.uni.preproc], 'preproc_data');
-            elseif strcmp('vis', cond)
-                load([paths_subj.derivative.eeg  subj_code filenames.multi.preproc], 'preproc_data');
-            end
-
+            % TODO: manage EXCEPTION: for the longevity project Visual uses multimodal file for the reconstruction (unimodal visual data not available)
+            load([paths_subj.derivative.eeg  subj_code filenames.uni.preproc], 'preproc_data');
+           
             % Exception: remove wrongly digitized electrodes from the data structure, if any
             preproc_data = handle_exception_digitize(exceptions, subj_code, preproc_data);
 
