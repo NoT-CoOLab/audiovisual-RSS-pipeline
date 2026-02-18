@@ -114,7 +114,11 @@ trialcodes.beh.incorrect = 0;
 
 % Define subject codes as strings (not char, else they merge into one string)
 subject_codes = string(1:24); % e.g. ["101","102","103"...], or ["con1","con2","exp1"...]
-
+% NOTE from EM:
+% Some projects (e.g., our theta project) do not have sequential subject
+% numbers because certain participants were excluded (accuracy at chance level). In those cases it could be safer
+% and more reproducible to derive the subject list directly from the BIDS eeg folder
+% instead of hard-coding string indices. What do you think? I wrote a function (get_subjects_list) to get subj IDs directly as sub-01, sub-02, etc. 
 
 %% Define any exceptions
 
