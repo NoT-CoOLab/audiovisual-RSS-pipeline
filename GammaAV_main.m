@@ -1,6 +1,6 @@
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % MAIN.M - Main script for the audiovisual RSS pipeline
-% Study: LongevityEEG - Theta RSS
+% Study: GammaAV
 %
 % Adapt the parameters specific to your study here, including:
 %   - Folder paths
@@ -20,7 +20,7 @@
 clear; close
 
 % Start with default MATLAB paths to avoid the unintended use of unrelated functions
-%restoredefaultpath; % this removes all custom paths added by the user
+% restoredefaultpath; % this removes all custom paths added by the user
 
 % Define project-specific paths
 paths.project_folder = '\\analyse7\Project0417';
@@ -28,8 +28,8 @@ paths.code = fullfile(paths.project_folder, 'code_GitHub', 'audiovisual-RSS-pipe
 paths.data.raw = fullfile(paths.project_folder, 'raw'); % one subfolder per subject, named sub-[subject code]; each with two subfolders, 'beh' and 'eeg'
 paths.data.derivative = fullfile(paths.project_folder, 'derivative_Laura'); % one subfolder per subject, named sub-[subject code]; each with two subfolders, 'beh' and 'eeg'
 paths.outputs.all = fullfile(paths.project_folder,'outputs_Laura'); % output subfolders will be created in this directory
-paths.outputs.uni = fullfile(paths.outputs.all, '\unimodal\'); % for unimodal condition outputs
-paths.outputs.multi = fullfile(paths.outputs.all, '\multimodal\'); % for unimodal condition outputs
+paths.outputs.uni = fullfile(paths.outputs.all, 'unimodal'); % for unimodal condition outputs
+paths.outputs.multi = fullfile(paths.outputs.all, 'multimodal'); % for unimodal condition outputs
 
 % Add code folder with subfolders to the MATLAB path
 addpath(genpath(paths.code));
@@ -44,7 +44,6 @@ addpath(genpath(paths.code));
     % this pipeline. Output folders are created by the script (see above / within the larger functions)
 %% ADD: If we want to keep it all in BIDS, we should name it rawData and preprocData instead of raw and derivative
     % LH: The folders? Could do
-    % EM: But BIDS uses the derivative folder for the preproc data, no?
 
 % Initialize Fieldtrip
 paths.fieldtrip.base = setup_fieldtrip;
@@ -95,8 +94,8 @@ defaults.alpha = 0.05; % standard threshold for statistical significance (e.g., 
 % Define filenames used for all subjects
 filenames.digitize = '_elec_pos_trim.pos'; % obtained from Polhemus
 filenames.uni.preproc = '_unimodal_preprocessed'; % this assumes all unimodal conditions are in one EEG file
-filenames.uni.source_power = '_power-source-norm_base'; % output of source_reconstruct_unimodal(), one per unimodal condition
-filenames.uni.source_itpc = '_itpc-source-norm_base'; % output of source_reconstruct_unimodal(), one per unimodal condition
+filenames.uni.source_power = '_power-source-norm'; % output of source_reconstruct_unimodal(), one per unimodal condition
+filenames.uni.source_itpc = '_itpc-source-norm'; % output of source_reconstruct_unimodal(), one per unimodal condition
 filenames.multi.preproc = '_multimodal-encoding_preprocessed'; % this assumes a file with only encoding data, not encoding + recall
 filenames.multi.source_ROIs = '_multimodal_sources-flipped'; % this contains time-series data for each source-level ROI (vis, aud left, aud right)
 filenames.elec_aligned = '_elec_ft'; % output of create_subject_headmodels()
@@ -107,25 +106,26 @@ filenames.leadfield_sl = '_grid_sl_finite'; % output of source_reconstruct_unimo
 %% Setup trial & subject codes
 
 % Define trial codes matching those in the data structure field 'trialinfo'
-trialcodes.uni.aud = 65284; % 'all'
-trialcodes.uni.vis = 'all';
+trialcodes.uni.aud = 1;
+trialcodes.uni.vis = 2;
+trialcodes.uni.blk = 3;
 trialcodes.beh.correct = 1;
 trialcodes.beh.incorrect = 0;
 
 % Define subject codes as strings (not char, else they merge into one string)
-subject_codes = get_subjects_list(paths); % e.g. ["101","102","103"...], or ["con1","con2","exp1"...]
+subject_codes = string(1:24); % e.g. ["101","102","103"...], or ["con1","con2","exp1"...]
 
 
 %% Define any exceptions
 
 % Mark exceptions (leave the sub-structures empty if no exceptions occurred)
 exceptions.digitize = {}; % subjects for whom any electrodes were wrongly digitized 
-% exceptions.digitize = {'3' {'D32'}}; % a cell with column 1 = subject codes as char, and column 2 = one cell per subject with electrode names as char, e.g. {'3' {'D32'}; '10' {'A1','B12'}}
+exceptions.digitize = {'3' {'D32'}}; % a cell with column 1 = subject codes as char, and column 2 = one cell per subject with electrode names as char, e.g. {'3' {'D32'}; '10' {'A1','B12'}}
 
 exceptions.conditions = {}; % subjects who lack data in a certain condition
-% exceptions.conditions.uni.vis = {'13'}; % fieldname = abbreviated condition name; value = a cell of chars
-% exceptions.conditions.uni.blk = {'13'}; % fieldname = abbreviated condition name; value = a cell of chars
-% exceptions.conditions.uni.aud = {};
+exceptions.conditions.uni.vis = {'13'}; % fieldname = abbreviated condition name; value = a cell of chars
+exceptions.conditions.uni.blk = {'13'}; % fieldname = abbreviated condition name; value = a cell of chars
+exceptions.conditions.uni.aud = {};
 
 
 %% Run the source reconstruction pipeline
