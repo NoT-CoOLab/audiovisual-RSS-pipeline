@@ -52,6 +52,9 @@ for s = 1:length(subjects_to_process)
         subj_code = subjects_to_process{s}; % Get subject code
         paths_subj.derivative.eeg = fullfile(paths.data.derivative, subj_code, 'eeg');
 
+        % TODO: manage EXCEPTION: for the longevity project Visual uses multimodal file for the reconstruction (unimodal visual data not available)
+        load([paths_subj.derivative.eeg  subj_code filenames.uni.preproc], 'preproc_data');
+
         load([paths_subj.derivative.eeg  subj_code filenames.elec_aligned], 'elec_ft');
         load([paths_subj.derivative.eeg  subj_code filenames.leadfield], 'grid');
 
@@ -59,7 +62,7 @@ for s = 1:length(subjects_to_process)
 
         for i = 1:numel(conditions)
 
-            cond = conditions{i,1}; % condition abbreviation as char
+            cond = conditions{i}; % condition abbreviation as char
 
             % Handle exception: no data available for a given subject in a given condition
             if isfield(exceptions, 'conditions') && isfield(exceptions.conditions, 'uni') ...
@@ -71,16 +74,8 @@ for s = 1:length(subjects_to_process)
                     fprintf('\nEXCEPTION - subj %s: skipping unimodal %s condition\n', subj_code, cond);
                     continue
                 end
-            end
-            
-            % Load appropriate preprocessed file based on modality
-            % EXCEPTION: Visual uses multimodal file for the reconstruction (unimodal visual data not available)
-            if strcmp('aud', cond)
-                load([paths_subj.derivative.eeg  subj_code filenames.uni.preproc], 'preproc_data');
-            elseif strcmp('vis', cond)
-                load([paths_subj.derivative.eeg  subj_code filenames.multi.preproc], 'preproc_data');
-            end
-
+             end    
+           
             % Exception: remove wrongly digitized electrodes from the data structure, if any
             preproc_data = handle_exception_digitize(exceptions, subj_code, preproc_data);
 
@@ -213,9 +208,6 @@ for s = 1:length(subjects_to_process)
             power_source = compute_power(source_trials, defaults, true, true);
             power_source_norm = normalize_output(source_trials, power_source, defaults, 'balanced');
 
-            % Average across time & frequency, if baseline normalization was chosen
-            power_source_norm = average_time_freq(power_source_norm, defaults);
-
             % Store normalized power estimated at all sources
             save([paths_subj.derivative.eeg 'sub-' subj_code '_' cond filenames.uni.source_power], 'power_source_norm');
             
@@ -224,9 +216,6 @@ for s = 1:length(subjects_to_process)
             % Compute ITPC at source level (trial-level, avg of time & freq) and normalize it by shuffled data
             itpc_source = compute_itpc(source_trials, defaults, true);
             itpc_source_norm = normalize_output(source_trials, itpc_source, defaults, 'balanced');
-
-            % Average across time & frequency, if baseline normalization was chosen
-            itpc_source_norm = average_time_freq(itpc_source_norm, defaults);
 
             % Store normalized ITPC estimated at all sources
             save(fullfile(paths_subj.derivative.eeg, [ subj_code '_' cond filenames.uni.source_itpc]), 'itpc_source_norm');
