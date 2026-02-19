@@ -319,7 +319,7 @@ for s = 1:length(subjects_to_process)
             end
         end
 
-        fprintf('\n✅ Subj %s processed successfully.\n', subj_code)
+        fprintf('\n✅ %s processed successfully.\n', subj_code)
 
     catch ME
         subjects_failed = [subjects_failed string(subj_code)];

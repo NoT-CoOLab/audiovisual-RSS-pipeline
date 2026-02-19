@@ -142,8 +142,11 @@ for s = 1:length(subjects_to_process)
 
 
     %% Load unimodal preprocessed data
-
-    load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.uni.preproc]), 'preproc_data');
+    if isstruct(filenames.uni.preproc)
+        load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.uni.preproc.aud]), 'preproc_data'); % Handle case where separate unimodal files exist (e.g., aud and vis)
+    else
+        load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.uni.preproc]), 'preproc_data');
+    end
 
     % Exception: remove wrongly digitized electrodes from the preproc_data structure as well
     if ~isempty(exceptions.digitize) && any(strcmp(subj_code, exceptions.digitize(:,1)))
@@ -166,11 +169,11 @@ for s = 1:length(subjects_to_process)
     save(fullfile(paths_subj.derivative.eeg, [subj_code filenames.elec_aligned]), 'elec_ft') 
     save(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield]), 'grid')
 
-    fprintf('\n✅ Subj %s processed successfully.\n', subj_code)
+    fprintf('\n✅ %s processed successfully.\n', subj_code)
 
     catch ME
         subjects_failed = [subjects_failed string(subj_code)];
-        fprintf('\n❌ Subj %s failed: %s\n', subj_code, ME.message);
+        fprintf('\n❌ %s failed: %s\n', subj_code, ME.message);
     end
 
 end
