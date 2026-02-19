@@ -20,34 +20,34 @@ for s = 1:length(subject_codes)
     %% Load data
 
     subj_code = subject_codes{s};
-    paths_subj.derivative.eeg = fullfile(paths.data.derivative, ['sub-' subj_code], 'eeg\');
+    paths_subj.derivative.eeg = fullfile(paths.data.derivative, subj_code, 'eeg');
 
     % Load the first participant's grid as an example, needed for the group plots
     % They should all contain the same .inside and .pos; using this instead of the Fieldtrip default handles exceptions, e.g.
     % points marked as 'outside' for all participants but not in the default
     if s == 1
-    load([paths_subj.derivative.eeg 'sub-' subj_code filenames.leadfield], 'grid');
+    load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield]), 'grid');
     end
 
     % Load auditory if not an exception
     if ~any(strcmp('aud', fieldnames(exceptions.conditions.uni))) || ~any(strcmp(subj_code, exceptions.conditions.uni.aud))
         % Auditory - power
-        load([paths_subj.derivative.eeg 'sub-' subj_code '_aud' filenames.uni.source_power], 'power_source_norm');
+        load(fullfile(paths_subj.derivative.eeg, [subj_code '_aud' filenames.uni.source_power]), 'power_source_norm');
         group_power_source_aud{s} = power_source_norm;
     
         % Auditory - itpc
-        load([paths_subj.derivative.eeg 'sub-' subj_code '_aud' filenames.uni.source_itpc], 'itpc_source_norm');
+        load(fullfile(paths_subj.derivative.eeg, [subj_code '_aud' filenames.uni.source_itpc]), 'itpc_source_norm');
         group_itpc_source_aud{s} = itpc_source_norm;
     end
 
     %Load visual if not an exception
     if ~any(strcmp('vis', fieldnames(exceptions.conditions.uni))) || ~any(strcmp(subj_code, exceptions.conditions.uni.vis))
         % Visual - power
-        load([paths_subj.derivative.eeg 'sub-' subj_code '_vis' filenames.uni.source_power], 'power_source_norm');
+        load(fullfile(paths_subj.derivative.eeg, [subj_code '_vis' filenames.uni.source_power]), 'power_source_norm');
         group_power_source_vis{s} = power_source_norm;
     
         % Visual - itpc
-        load([paths_subj.derivative.eeg 'sub-' subj_code '_vis' filenames.uni.source_itpc], 'itpc_source_norm');
+        load(fullfile(paths_subj.derivative.eeg, [subj_code '_vis' filenames.uni.source_itpc]), 'itpc_source_norm');
         group_itpc_source_vis{s} = itpc_source_norm;
     end
 end
