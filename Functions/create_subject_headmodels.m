@@ -47,12 +47,12 @@ for s = 1:length(subjects_to_process)
     paths_subj.raw.eeg = fullfile(paths.data.raw, subj_code, 'eeg');
     paths_subj.derivative.eeg = fullfile(paths.data.derivative, subj_code, 'eeg');
     
-    output_dir = fullfile(paths.data.derivative, subj_code, 'eeg');
-    [~] = setup_dir(output_dir, false);
+    % Checks if the derivative folder exists for this subject; if not, creates it
+    [~] = setup_dir(paths_subj.derivative.eeg, false);
 
     % Skip subject if already processed
-    elec_out = fullfile(output_dir, [subj_code filenames.elec_aligned '.mat']);
-    lf_out   = fullfile(output_dir, [subj_code filenames.leadfield '.mat']);
+    elec_out = fullfile(paths_subj.derivative.eeg, [subj_code filenames.elec_aligned '.mat']);
+    lf_out   = fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield '.mat']);
 
     if exist(elec_out, 'file') && exist(lf_out, 'file')
         fprintf('\n⏭ %s already processed (found elec + leadfield). Skipping.\n', subj_code);
@@ -163,14 +163,14 @@ for s = 1:length(subjects_to_process)
 
 
     %% Save subject-specific variables
-    save(fullfile(output_dir, [subj_code filenames.elec_aligned]), 'elec_ft') 
-    save(fullfile(output_dir, [subj_code filenames.leadfield]), 'grid')
+    save(fullfile(paths_subj.derivative.eeg, [subj_code filenames.elec_aligned]), 'elec_ft') 
+    save(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield]), 'grid')
 
     fprintf('\n✅ Subj %s processed successfully.\n', subj_code)
 
     catch ME
-        subjects_failed = [subjects_failed s];
-        fprintf('\n❌ Subj %s failed: %s\n', char(s), ME.message);
+        subjects_failed = [subjects_failed string(subj_code)];
+        fprintf('\n❌ Subj %s failed: %s\n', subj_code, ME.message);
     end
 
 end

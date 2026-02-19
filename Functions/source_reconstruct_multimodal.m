@@ -31,23 +31,23 @@ paths.outputs.multi_after_flip = setup_dir(fullfile(paths.outputs.multi, 'sign-f
 % To catch any errors
 subjects_failed = [];
 
-for s = subjects_to_process
+for s = 1:length(subjects_to_process)
 
     try
 
         %% Load data
 
         % Subject-specific input paths
-        subj_code = char(s); % Get subject code as a char for compatibility with filenames
-        paths_subj.derivative.eeg = fullfile(paths.data.derivative, ['sub-' subj_code], 'eeg\');
+        subj_code = subjects_to_process{s}; % Get subject code as a char for compatibility with filenames
+        paths_subj.derivative.eeg = fullfile(paths.data.derivative, subj_code, 'eeg');
 
         % Load outputs from source_reconstruct_unimodal()
-        load([paths_subj.derivative.eeg 'sub-' subj_code filenames.elec_aligned], 'elec_ft');
-        load([paths_subj.derivative.eeg 'sub-' subj_code filenames.leadfield], 'grid');
-        load([paths_subj.derivative.eeg 'sub-' subj_code filenames.leadfield_sl], 'grid_sl');
+        load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.elec_aligned]), 'elec_ft');
+        load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield]), 'grid');
+        load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield_sl]), 'grid_sl');
 
         % Load preprocessed data for multimodal encoding
-        preproc_data = load([paths_subj.derivative.eeg 'sub-' subj_code filenames.multi.preproc]); % filenames.multi.preproc must refer to encoding data only!
+        preproc_data = load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.multi.preproc])); % filenames.multi.preproc must refer to encoding data only!
         fieldname_data = fieldnames(preproc_data);
         preproc_data = preproc_data.(fieldname_data{1}); % handle potentially different names of the stored variable
 
@@ -169,7 +169,7 @@ for s = subjects_to_process
         ft_topoplotTFR(cfg_topo, fil_plot_vis);
 
         % Save the plot
-        saveas(f, [paths.outputs.multi_before_flip '\sub-' subj_code '_filters_before-flip.jpg']); % don't close this; needed for manual sign flip
+        saveas(f, fullfile(paths.outputs.multi_before_flip, [subj_code '_filters_before-flip.jpg'])); % don't close this; needed for manual sign flip
 
         % Plot the time series (only relevant for theta)
         if defaults.foi < 8.0
@@ -224,7 +224,7 @@ for s = subjects_to_process
         ft_topoplotTFR(cfg_topo, fil_plot_vis);
 
         % Save the plot
-        saveas(f, [paths.outputs.multi_after_flip '\sub-' subj_code '_filters_after-flip.jpg']); % don't close this; needed for manual sign flip
+        saveas(f, fullfile(paths.outputs.multi_after_flip, [subj_code '_filters_after-flip.jpg'])); % don't close this; needed for manual sign flip
 
         % Plot the flipped time series (only relevant for theta)
         if defaults.foi < 8.0
@@ -232,13 +232,14 @@ for s = subjects_to_process
         end
 
         % Save the source-level, flipped data for each ROI
-        save([paths_subj.derivative.eeg 'sub-' subj_code filenames.multi.source_ROIs], 'source_ROI_aud_left','source_ROI_aud_right', 'source_ROI_vis');
+        save(fullfile(paths_subj.derivative.eeg, [subj_code filenames.multi.source_ROIs]), 'source_ROI_aud_left','source_ROI_aud_right', 'source_ROI_vis');
         close(f);
 
     fprintf('\n✅ Subj %s processed successfully.\n', subj_code)
 
-    catch 
-        subjects_failed = [subjects_failed s];
+    catch ME
+        subjects_failed = [subjects_failed string(subj_code)];
+        fprintf('\n❌ Subj %s failed: %s\n', subj_code, ME.message);
     end
 end
 

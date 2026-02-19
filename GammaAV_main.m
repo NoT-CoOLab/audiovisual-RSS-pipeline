@@ -86,6 +86,7 @@ defaults.baseline = [-0.75 -0.25]; % timeband for baseline correction
 % Define permutation parameters
 defaults.seed = 0; % default seed for reproducibility (an arbitrary number)
 defaults.nperm_beh_std = 100; % number of permutations to compute the standard deviation of accuracy values across bins (trial backsorting)
+defaults.n_perm_shuffle = 100; % number of permutations for shuffled normalization
 defaults.alpha = 0.05; % standard threshold for statistical significance (e.g., for Rayleigh tests)
 
 
@@ -112,23 +113,21 @@ trialcodes.uni.blk = 3;
 trialcodes.beh.correct = 1;
 trialcodes.beh.incorrect = 0;
 
-% Define subject codes as strings (not char, else they merge into one string)
-subject_codes = string(1:24); % e.g. ["101","102","103"...], or ["con1","con2","exp1"...] % TODO: use function
-% NOTE from EM:
-% Some projects (e.g., our theta project) do not have sequential subject
-% numbers because certain participants were excluded (accuracy at chance level). In those cases it could be safer
-% and more reproducible to derive the subject list directly from the BIDS eeg folder
-% instead of hard-coding string indices. What do you think? I wrote a function (get_subjects_list) to get subj IDs directly as sub-01, sub-02, etc. 
+% Define subject codes based on a directory with one subfolder per participant
+% Note: the subfolders should be named exactly as the participant codes (e.g., 'sub-1', or 'con101'); each such folder must
+% include a subfolder named 'eeg' (following BIDS convention)
+subject_codes = get_subjects_list(paths.data.derivative);
+
 
 %% Define any exceptions
 
 % Mark exceptions (leave the sub-structures empty if no exceptions occurred)
 exceptions.digitize = {}; % subjects for whom any electrodes were wrongly digitized 
-exceptions.digitize = {'3' {'D32'}}; % a cell with column 1 = subject codes as char, and column 2 = one cell per subject with electrode names as char, e.g. {'3' {'D32'}; '10' {'A1','B12'}}
+exceptions.digitize = {'sub-3' {'D32'}}; % a cell with column 1 = subject codes as char, and column 2 = one cell per subject with electrode names as char, e.g. {'3' {'D32'}; '10' {'A1','B12'}}
 
 exceptions.conditions = {}; % subjects who lack data in a certain condition
-exceptions.conditions.uni.vis = {'13'}; % fieldname = abbreviated condition name; value = a cell of chars
-exceptions.conditions.uni.blk = {'13'}; % fieldname = abbreviated condition name; value = a cell of chars
+exceptions.conditions.uni.vis = {'sub-13'}; % fieldname = abbreviated condition name; value = a cell of chars
+exceptions.conditions.uni.blk = {'sub-13'}; % fieldname = abbreviated condition name; value = a cell of chars
 exceptions.conditions.uni.aud = {};
 
 

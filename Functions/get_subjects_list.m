@@ -1,5 +1,5 @@
-function subject_codes = get_subjects_list(paths)
-    subjDirs = dir(fullfile(paths.data.raw, 'sub-*'));
+function subject_codes = get_subjects_list(paths_subfolders)
+    subjDirs = dir(paths_subfolders);
     subjDirs = subjDirs([subjDirs.isdir]);
     
     % keep only subjects that have an EEG folder (we don't analyse participants

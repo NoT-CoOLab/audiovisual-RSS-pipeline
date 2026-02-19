@@ -43,7 +43,7 @@ if strcmp(normalize, 'shuffle')
 
     % Define randomisation method
     rng(defaults.seed); % this ensures replicability and same random order for all subjects; the choice of seed should not matter given enough permutations
-    n_permutations = 100; % TODO: update this value (defaults struct) after systematic testing
+    n_permutations = defaults.n_perm_shuffle; % TODO: update this value (defaults struct) after systematic testing
     output_permutations = cell(1,n_permutations); % a cell to handle inputs of varying dimensions
 
     % Get the true powerspectrum and check if the dimensions are handled

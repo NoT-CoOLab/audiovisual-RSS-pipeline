@@ -53,10 +53,10 @@ for s = 1:length(subjects_to_process)
         paths_subj.derivative.eeg = fullfile(paths.data.derivative, subj_code, 'eeg');
 
         % TODO: manage EXCEPTION: for the longevity project Visual uses multimodal file for the reconstruction (unimodal visual data not available)
-        load([paths_subj.derivative.eeg  subj_code filenames.uni.preproc], 'preproc_data');
+        load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.uni.preproc]), 'preproc_data');
 
-        load([paths_subj.derivative.eeg  subj_code filenames.elec_aligned], 'elec_ft');
-        load([paths_subj.derivative.eeg  subj_code filenames.leadfield], 'grid');
+        load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.elec_aligned]), 'elec_ft');
+        load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield]), 'grid');
 
         %% Loop through selected unimodal conditions
 
@@ -103,9 +103,9 @@ for s = 1:length(subjects_to_process)
                 %% Scalp Current Density transformation
 
                 % Check if this step has already done
-                scd_file     = fullfile(paths_subj.derivative.eeg, ['sub-' subj_code '_aud_scd.mat']);
-                grid_file    = fullfile(paths_subj.derivative.eeg, ['sub-' subj_code filenames.leadfield_sl '.mat']);
-                elec_file    = fullfile(paths_subj.derivative.eeg, ['sub-' subj_code '_aud_elec_scd.mat']);
+                scd_file     = fullfile(paths_subj.derivative.eeg, [subj_code '_aud_scd.mat']);
+                grid_file    = fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield_sl '.mat']);
+                elec_file    = fullfile(paths_subj.derivative.eeg, [subj_code '_aud_elec_scd.mat']);
 
                 if exist(scd_file,'file') && exist(grid_file,'file') && exist(elec_file,'file')
 
@@ -179,7 +179,7 @@ for s = 1:length(subjects_to_process)
                     ft_topoplotTFR(cfg, power_diff);
 
                     % Save the plot and close
-                    saveas(f, fullfile(paths.outputs.uni_aud_scd ,[subj_code '_aud_raw-scd.jpg']));
+                    saveas(f, fullfile(paths.outputs.uni_aud_scd, [subj_code '_aud_raw-scd.jpg']));
                     close(f);
 
                 end
@@ -209,7 +209,7 @@ for s = 1:length(subjects_to_process)
             power_source_norm = normalize_output(source_trials, power_source, defaults, 'balanced');
 
             % Store normalized power estimated at all sources
-            save([paths_subj.derivative.eeg 'sub-' subj_code '_' cond filenames.uni.source_power], 'power_source_norm');
+            save(fullfile(paths_subj.derivative.eeg, [subj_code '_' cond filenames.uni.source_power]), 'power_source_norm');
             
 
             % NOTE: computing the ITPC takes longer than power; comment this part out if irrelevant to your analyses
@@ -218,7 +218,7 @@ for s = 1:length(subjects_to_process)
             itpc_source_norm = normalize_output(source_trials, itpc_source, defaults, 'balanced');
 
             % Store normalized ITPC estimated at all sources
-            save(fullfile(paths_subj.derivative.eeg, [ subj_code '_' cond filenames.uni.source_itpc]), 'itpc_source_norm');
+            save(fullfile(paths_subj.derivative.eeg, [subj_code '_' cond filenames.uni.source_itpc]), 'itpc_source_norm');
 
             
             %% Plots
@@ -232,7 +232,7 @@ for s = 1:length(subjects_to_process)
 
                 % Plot
                 plot_peak_voxel(data_for_mri_plot_itpc, defaults);
-                saveas(gcf, [paths.outputs.(['uni_' cond '_whole']) '\sub-' subj_code '_' cond '_whole-brain-itpc.jpg']);  
+                saveas(gcf, fullfile(paths.outputs.(['uni_' cond '_whole']), [subj_code '_' cond '_whole-brain-itpc.jpg']));  
                 close(gcf);
 
                 
@@ -243,7 +243,7 @@ for s = 1:length(subjects_to_process)
 
                 % Plot
                 plot_peak_voxel(data_for_mri_plot, defaults);
-                saveas(gcf, [paths.outputs.(['uni_' cond '_whole']) '\sub-' subj_code '_' cond '_whole-brain-power.jpg']);  
+                saveas(gcf, fullfile(paths.outputs.(['uni_' cond '_whole']), [subj_code '_' cond '_whole-brain-power.jpg']));  
                 close(gcf);
 
 
@@ -281,7 +281,7 @@ for s = 1:length(subjects_to_process)
                     plot_peak_voxel(data_to_plot.(name), defaults); % plot dominant voxel for this subject and condition
 
                     % Save the plot and close
-                    saveas(gcf, [paths.outputs.(['uni_' cond '_voxels']) '\sub-' subj_code '_' name '_peak-voxel.jpg']);   
+                    saveas(gcf, fullfile(paths.outputs.(['uni_' cond '_voxels']), [subj_code '_' name '_peak-voxel.jpg']));   
                     close(gcf);
                 end
             end
@@ -290,9 +290,11 @@ for s = 1:length(subjects_to_process)
         fprintf('\n✅ Subj %s processed successfully.\n', subj_code)
 
     catch ME
-        subjects_failed = [subjects_failed s];
-        fprintf('\n❌ Subj %s failed: %s\n', char(s), ME.message);
+        subjects_failed = [subjects_failed string(subj_code)];
+        fprintf('\n❌ Subj %s failed: %s\n', subj_code, ME.message);
     end
+
+end
 
 if ~isempty(subjects_failed)
     fprintf('\n⚠ WARNING: The code failed for the following subjects:\n')

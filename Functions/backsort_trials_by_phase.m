@@ -37,14 +37,14 @@ data_for_stats = table();
 % To catch any errors
 subjects_failed = [];
 
-for i = 1:numel(subject_codes)
+for s = 1:length(subject_codes)
 
     try
 
         %% Load data
-        subj_code = char(subject_codes(i)); 
-        paths_subj.derivative.eeg = fullfile(paths.data.derivative, ['sub-' subj_code], 'eeg\');
-        load([paths_subj.derivative.eeg 'sub-' subj_code filenames.multi.source_ROIs], 'source_ROI_aud_left','source_ROI_aud_right', 'source_ROI_vis');
+        subj_code = subject_codes{s}; 
+        paths_subj.derivative.eeg = fullfile(paths.data.derivative, subj_code, 'eeg');
+        load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.multi.source_ROIs]), 'source_ROI_aud_left','source_ROI_aud_right', 'source_ROI_vis');
 
         % Average left and right auditory sources
         source_ROI_aud = source_ROI_aud_right;  % use right as template
@@ -103,7 +103,7 @@ for i = 1:numel(subject_codes)
         end
        
         % Collect per-subject counts for each phase bin, for group plot
-        all_subj_bin_counts(i, :) = [numel(idx1) numel(idx2) numel(idx3) numel(idx4)];
+        all_subj_bin_counts(s, :) = [numel(idx1) numel(idx2) numel(idx3) numel(idx4)];
 
         % Add a column to the sorted phase diffs matrix with the reassigned phase bin
         phase_diffs_all_trials_sorted(idx1, 7) = 0;
@@ -126,7 +126,7 @@ for i = 1:numel(subject_codes)
         rose(phases(idx4))
         title(sprintf('Bin 4 (n = %d)', numel(idx4)))
         % Store & close
-        saveas(f, fullfile(paths.outputs.multi_ind_phases, ['subj' subj_code '_phases.jpg']));        
+        saveas(f, fullfile(paths.outputs.multi_ind_phases, [subj_code '_phases.jpg']));        
         close(f)
 
 
@@ -197,11 +197,11 @@ for i = 1:numel(subject_codes)
         avg_std = mean(std_all);
 
         % Store values for group plot
-        all_subj_accuracy(i,1) = mean(phase_diffs_all_trials_sorted(idx2,2)); % average recall accuracy for bin 90
-        all_subj_accuracy(i,2) = mean(phase_diffs_all_trials_sorted(idx4,2)); % average recall accuracy for bin 270
-        all_subj_accuracy(i,3) = avg_std; % permuted standard deviation
-        all_subj_accuracy(i,4) = (all_subj_accuracy(i,1) - mean(phase_diffs_all_trials_sorted(:,2))) / avg_std; % Normalized accuracy for bin 90: Subtract mean memory performance across all trials and divide by mean STD of this subject
-        all_subj_accuracy(i,5) = (all_subj_accuracy(i,2) - mean(phase_diffs_all_trials_sorted(:,2))) / avg_std; % Normalized accuracy for bin 270
+        all_subj_accuracy(s,1) = mean(phase_diffs_all_trials_sorted(idx2,2)); % average recall accuracy for bin 90
+        all_subj_accuracy(s,2) = mean(phase_diffs_all_trials_sorted(idx4,2)); % average recall accuracy for bin 270
+        all_subj_accuracy(s,3) = avg_std; % permuted standard deviation
+        all_subj_accuracy(s,4) = (all_subj_accuracy(s,1) - mean(phase_diffs_all_trials_sorted(:,2))) / avg_std; % Normalized accuracy for bin 90: Subtract mean memory performance across all trials and divide by mean STD of this subject
+        all_subj_accuracy(s,5) = (all_subj_accuracy(s,2) - mean(phase_diffs_all_trials_sorted(:,2))) / avg_std; % Normalized accuracy for bin 270
 
 
         %% Output table per subject, added to group table
@@ -234,17 +234,18 @@ for i = 1:numel(subject_codes)
         source_vis_filt = ft_selectdata(cfg, source_vis_filt);
 
         % Bin 0
-        [ERP_source.aud_0{i,1}, ERP_source.vis_0{i,1}] = compute_ERP_source_bin(phase_diffs_all_trials_sorted, idx1, source_aud_filt, source_vis_filt);
+        [ERP_source.aud_0{s,1}, ERP_source.vis_0{s,1}] = compute_ERP_source_bin(phase_diffs_all_trials_sorted, idx1, source_aud_filt, source_vis_filt);
         % Bin 90
-        [ERP_source.aud_90{i,1}, ERP_source.vis_90{i,1}] = compute_ERP_source_bin(phase_diffs_all_trials_sorted, idx2, source_aud_filt, source_vis_filt);
+        [ERP_source.aud_90{s,1}, ERP_source.vis_90{s,1}] = compute_ERP_source_bin(phase_diffs_all_trials_sorted, idx2, source_aud_filt, source_vis_filt);
         % Bin 180
-        [ERP_source.aud_180{i,1}, ERP_source.vis_180{i,1}] = compute_ERP_source_bin(phase_diffs_all_trials_sorted, idx3, source_aud_filt, source_vis_filt);
+        [ERP_source.aud_180{s,1}, ERP_source.vis_180{s,1}] = compute_ERP_source_bin(phase_diffs_all_trials_sorted, idx3, source_aud_filt, source_vis_filt);
         % Bin 270
-        [ERP_source.aud_270{i,1}, ERP_source.vis_270{i,1}] = compute_ERP_source_bin(phase_diffs_all_trials_sorted, idx4, source_aud_filt, source_vis_filt);
+        [ERP_source.aud_270{s,1}, ERP_source.vis_270{s,1}] = compute_ERP_source_bin(phase_diffs_all_trials_sorted, idx4, source_aud_filt, source_vis_filt);
 
 
-    catch 
+    catch ME
         subjects_failed = [subjects_failed string(subj_code)];
+        fprintf('\n❌ Subj %s failed: %s\n', subj_code, ME.message);
     end
 end
 
