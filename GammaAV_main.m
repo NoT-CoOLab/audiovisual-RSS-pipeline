@@ -113,7 +113,7 @@ trialcodes.beh.correct = 1;
 trialcodes.beh.incorrect = 0;
 
 % Define subject codes as strings (not char, else they merge into one string)
-subject_codes = string(1:24); % e.g. ["101","102","103"...], or ["con1","con2","exp1"...]
+subject_codes = string(1:24); % e.g. ["101","102","103"...], or ["con1","con2","exp1"...] % TODO: use function
 % NOTE from EM:
 % Some projects (e.g., our theta project) do not have sequential subject
 % numbers because certain participants were excluded (accuracy at chance level). In those cases it could be safer
