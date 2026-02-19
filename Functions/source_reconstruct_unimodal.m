@@ -58,8 +58,10 @@ for s = 1:length(subjects_to_process)
         subj_code = subjects_to_process{s}; % Get subject code
         paths_subj.derivative.eeg = fullfile(paths.data.derivative, subj_code, 'eeg');
 
-        % TODO: manage EXCEPTION: for the longevity project Visual uses multimodal file for the reconstruction (unimodal visual data not available)
-        load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.uni.preproc]), 'preproc_data');
+        % If only ONE unimodal file exists, load it ONCE here
+        if ~isstruct(filenames.uni.preproc)
+            load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.uni.preproc]), 'preproc_data');
+        end
 
         load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.elec_aligned]), 'elec_ft');
         load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield]), 'grid');
@@ -69,6 +71,12 @@ for s = 1:length(subjects_to_process)
         for i = 1:numel(conditions)
 
             cond = conditions{i}; % condition abbreviation as char
+
+            % If there are different files per condition, load the right one here
+            if isstruct(filenames.uni.preproc)
+                preproc_suffix = filenames.uni.preproc.(cond);
+                load(fullfile(paths_subj.derivative.eeg, [subj_code preproc_suffix]), 'preproc_data');
+            end
 
             % Handle exception: no data available for a given subject in a given condition
             if isfield(exceptions, 'conditions') && isfield(exceptions.conditions, 'uni') ...
@@ -315,7 +323,7 @@ for s = 1:length(subjects_to_process)
 
     catch ME
         subjects_failed = [subjects_failed string(subj_code)];
-        fprintf('\n❌ Subj %s failed: %s\n', subj_code, ME.message);
+        fprintf('\n❌ %s failed: %s\n', subj_code, ME.message);
     end
 
 end
