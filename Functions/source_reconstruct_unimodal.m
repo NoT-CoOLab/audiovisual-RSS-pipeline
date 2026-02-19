@@ -50,16 +50,16 @@ for s = subjects_to_process
 
         % Subject-specific input paths
         subj_code = char(s); % Get subject code as a char for compatibility with filenames
-        paths_subj.derivative.eeg = fullfile(paths.data.derivative, subj_code, 'eeg\');
-
-        load([paths_subj.derivative.eeg  subj_code filenames.elec_aligned], 'elec_ft');
-        load([paths_subj.derivative.eeg  subj_code filenames.leadfield], 'grid');
+        paths_subj.derivative.eeg = fullfile(paths.data.derivative, ['sub-' subj_code], 'eeg\');
+        load([paths_subj.derivative.eeg 'sub-' subj_code filenames.uni.preproc], 'preproc_data');
+        load([paths_subj.derivative.eeg 'sub-' subj_code filenames.elec_aligned], 'elec_ft');
+        load([paths_subj.derivative.eeg 'sub-' subj_code filenames.leadfield], 'grid');
 
         %% Loop through selected unimodal conditions
 
         for i = 1:numel(conditions)
 
-            cond = conditions{i,1}; % condition abbreviation as char
+            cond = conditions{i}; % condition abbreviation as char
 
             % Handle exception: no data available for a given subject in a given condition
             if any(strcmp(cond, fieldnames(exceptions.conditions.uni))) && ~isempty(exceptions.conditions.uni.(cond))
@@ -69,14 +69,6 @@ for s = subjects_to_process
                 end
             end
             
-            % Load appropriate preprocessed file based on modality
-            % EXCEPTION: Visual uses multimodal file for the reconstruction (unimodal visual data not available)
-            if strcmp('aud', cond)
-                load([paths_subj.derivative.eeg  subj_code filenames.uni.preproc], 'preproc_data');
-            elseif strcmp('vis', cond)
-                load([paths_subj.derivative.eeg  subj_code filenames.multi.preproc], 'preproc_data');
-            end
-
             % Exception: remove wrongly digitized electrodes from the data structure, if any
             preproc_data = handle_exception_digitize(exceptions, subj_code, preproc_data);
 
@@ -203,27 +195,33 @@ for s = subjects_to_process
             % It's in mm, which is already the unit used in the beamformer
             [source_trials, ~] = beamformer(data_for_lcmv, [], elec_for_lcmv, grid_for_lcmv, defaults.vol.vol, []);
 
-            % Compute power at source level (trial-level, avg of time & freq) and normalize it by the baseline
-            power_source = compute_power(source_trials, defaults, true, false);
-            power_source_norm = normalize_output([], power_source, defaults, 'baseline');
+%             % Compute power at source level (trial-level, avg of time & freq) and normalize it by the baseline
+%             power_source = compute_power(source_trials, defaults, true, false);
+%             power_source_norm = normalize_output([], power_source, defaults, 'baseline');
+% 
+%             % Average across time & frequency, if baseline normalization was chosen
+%             power_source_norm = average_time_freq(power_source_norm, defaults);
 
-            % Average across time & frequency, if baseline normalization was chosen
-            power_source_norm = average_time_freq(power_source_norm, defaults);
+            % TEMP: test shuffled permutation for all subjects, seed=0, nperm=100 
+            power_source = compute_power(source_trials, defaults, true, true);
+            [perms_mat, power_source_norm] = normalize_output(source_trials, power_source, defaults, 'shuffle');
 
             % Store normalized power estimated at all sources
             save([paths_subj.derivative.eeg 'sub-' subj_code '_' cond filenames.uni.source_power], 'power_source_norm');
-            
+            % TEMP: store the permutation matrix to assess seed stability
+            save([paths_subj.derivative.eeg 'sub-' subj_code '_' cond '_perm-matrix.mat'], 'perms_mat');
 
-            % NOTE: computing the ITPC takes longer than power; comment this part out if irrelevant to your analyses
-            % Compute ITPC at source level (trial-level, avg of time & freq) and normalize it by shuffled data
-            itpc_source = compute_itpc(source_trials, defaults, false);
-            itpc_source_norm = normalize_output(source_trials, itpc_source, defaults, 'baseline');
 
-            % Average across time & frequency, if baseline normalization was chosen
-            itpc_source_norm = average_time_freq(itpc_source_norm, defaults);
-
-            % Store normalized ITPC estimated at all sources
-            save(fullfile(paths_subj.derivative.eeg, [ subj_code '_' cond filenames.uni.source_itpc]), 'itpc_source_norm');
+%             % NOTE: computing the ITPC takes longer than power; comment this part out if irrelevant to your analyses
+%             % Compute ITPC at source level (trial-level, avg of time & freq) and normalize it by shuffled data
+%             itpc_source = compute_itpc(source_trials, defaults, false);
+%             itpc_source_norm = normalize_output(source_trials, itpc_source, defaults, 'baseline');
+% 
+%             % Average across time & frequency, if baseline normalization was chosen
+%             itpc_source_norm = average_time_freq(itpc_source_norm, defaults);
+% 
+%             % Store normalized ITPC estimated at all sources
+%             save(fullfile(paths_subj.derivative.eeg, [ subj_code '_' cond filenames.uni.source_itpc]), 'itpc_source_norm');
 
             
             %% Plots
@@ -231,14 +229,14 @@ for s = subjects_to_process
             if (strcmp(cond, 'aud')) || (strcmp(cond, 'vis'))
 
                 %% Plot: whole brain - itpc
-
-                % Prepare data for plots
-                [~, data_for_mri_plot_itpc] = prepare_source_plots(itpc_source_norm, defaults, grid_for_lcmv);
-
-                % Plot
-                plot_peak_voxel(data_for_mri_plot_itpc, defaults);
-                saveas(gcf, [paths.outputs.(['uni_' cond '_whole']) '\sub-' subj_code '_' cond '_whole-brain-itpc.jpg']);  
-                close(gcf);
+% 
+%                 % Prepare data for plots
+%                 [~, data_for_mri_plot_itpc] = prepare_source_plots(itpc_source_norm, defaults, grid_for_lcmv);
+% 
+%                 % Plot
+%                 plot_peak_voxel(data_for_mri_plot_itpc, defaults);
+%                 saveas(gcf, [paths.outputs.(['uni_' cond '_whole']) '\sub-' subj_code '_' cond '_whole-brain-itpc.jpg']);  
+%                 close(gcf);
 
                 
                 %% Plot: whole brain - power

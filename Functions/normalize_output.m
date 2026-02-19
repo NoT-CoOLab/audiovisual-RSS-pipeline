@@ -1,4 +1,4 @@
-function output_norm = normalize_output(data_trials, power_or_itpc, defaults, normalize)
+function [perms_mat, output_norm] = normalize_output(data_trials, power_or_itpc, defaults, normalize)
 % NORMALIZE_OUTPUT - Normalize ITPC or power values for better comparison across subjects
 % This handles input data regardless of whether they have been averaged by time / freq / trial / channel or not
 %
@@ -46,6 +46,9 @@ if strcmp(normalize, 'shuffle')
     n_permutations = 100; % TODO: update this value (defaults struct) after systematic testing
     output_permutations = cell(1,n_permutations); % a cell to handle inputs of varying dimensions
 
+    % TEMP: return permutation matrix
+    perms_mat = zeros(length(data_trials.label),n_permutations);
+
     % Get the true powerspectrum and check if the dimensions are handled
     output_true = power_or_itpc.(output_type); % the real value(s) to be normalized
     if ndims(output_true) > 2 % neither a 2D array nor a scalar
@@ -69,6 +72,8 @@ if strcmp(normalize, 'shuffle')
     
         % Normalize true output by shuffled output and store
         output_permutations{i} = (output_true - output_shuffled_i) ./ output_shuffled_i; % A./B divides each element of A by B (if an integer) or the corresponding element of B (if an array of the same size)
+        % TEMP: store outputs in a matrix
+        perms_mat(:,i) = (output_true - output_shuffled_i) ./ output_shuffled_i;
     end
 
     % Prepare for averaging - this handles inputs that have or have not been averaged across time, freq, channels, trials...
