@@ -137,7 +137,7 @@ exceptions.conditions.uni.aud = {};
 create_subject_headmodels(paths, filenames, defaults, exceptions, subject_codes);
 
 % Source-reconstruct unimodal data (passive - can run in the background)
-source_reconstruct_unimodal(paths, filenames, defaults, exceptions, trialcodes, subject_codes, []);
+source_reconstruct_unimodal(paths, filenames, defaults, exceptions, trialcodes, subject_codes, [], 'baseline');
 
 % Get group-level voxels (interactive user input required)
 voxel_table = extract_unimodal_group_peak_voxels(paths, filenames, defaults, exceptions, subject_codes);
