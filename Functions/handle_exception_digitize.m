@@ -24,7 +24,7 @@ if ~isempty(exceptions.digitize) && any(strcmp(subj_code, exceptions.digitize(:,
     idx_except_subj = cellfun(@(x)isequal(x,subj_code), exceptions.digitize(:,1)); % row index of the cell for this subject
     electrodes_to_remove = exceptions.digitize(idx_except_subj,2); 
     electrodes_to_remove = electrodes_to_remove{1,1}; % extract cell
-    fprintf('\nEXCEPTION - subj %s: removing %d wrongly digitized electrodes\n', subj_code, numel(electrodes_to_remove));
+    fprintf('\nEXCEPTION - %s: removing %d wrongly digitized electrodes\n', subj_code, numel(electrodes_to_remove));
 
     % Correct elec structure by deleting the bad electrodes' fields
     if input_type == "elec"

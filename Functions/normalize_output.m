@@ -23,12 +23,12 @@ if strcmp(normalize, 'shuffle')
 
     %% Configure parameters
 
-    % Check if output was computed at trial or ERP level (both valid)
-%     if isfield(power_or_itpc, 'trialinfo') && (length(power_or_itpc.trialinfo) >1) % trial level
-%         avg_trials = false; 
-%     else 
-%         avg_trials = true; % always the case for ITPC
-%     end
+    % % Check if output was computed at trial or ERP level (both valid)
+    % if isfield(power_or_itpc, 'trialinfo') && (length(power_or_itpc.trialinfo) >1) % trial level
+    %     avg_trials = false; 
+    % else 
+    %     avg_trials = true; % always the case for ITPC
+    % end
 
     % Check if values have been averaged across time and frequency
     if (length(power_or_itpc.time) > 1) || (length(power_or_itpc.freq) > 1) 
@@ -43,7 +43,7 @@ if strcmp(normalize, 'shuffle')
 
     % Define randomisation method
     rng(defaults.seed); % this ensures replicability and same random order for all subjects; the choice of seed should not matter given enough permutations
-    n_permutations = 100; % TODO: update this value (defaults struct) after systematic testing
+    n_permutations = defaults.n_perm_shuffle; % TODO: update this value (defaults struct) after systematic testing
     output_permutations = cell(1,n_permutations); % a cell to handle inputs of varying dimensions
 
     % TEMP: return permutation matrix
@@ -91,7 +91,7 @@ elseif strcmp(normalize, 'baseline')
     cfg = [];
     cfg.baseline     = defaults.baseline;
     cfg.baselinetype = 'relchange'; % relative change from baseline: data - baseline ./ baseline     
-    cfg.parameter = output_type;
+    cfg.parameter =  convertStringsToChars(output_type);
 
     % Check if the baseline exists
     if min(power_or_itpc.time) > defaults.baseline(1)

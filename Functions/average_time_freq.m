@@ -19,7 +19,7 @@ if (length(data.time) > 1) || (length(data.freq) > 1) % check if this operation 
 
     data_avg = ft_selectdata(cfg,data);
 else
-    fprintf('\nData were already averaged across time and/or frequency; returning the same data structure')
+    fprintf('\nData were already averaged across time and/or frequency; returning the same data structure \n')
     data_avg = data;
 end
 

@@ -86,6 +86,7 @@ defaults.baseline = [-0.75 -0.25]; % timeband for baseline correction
 % Define permutation parameters
 defaults.seed = 0; % default seed for reproducibility (an arbitrary number)
 defaults.nperm_beh_std = 100; % number of permutations to compute the standard deviation of accuracy values across bins (trial backsorting)
+defaults.n_perm_shuffle = 100; % number of permutations for shuffled normalization
 defaults.alpha = 0.05; % standard threshold for statistical significance (e.g., for Rayleigh tests)
 
 
@@ -94,7 +95,7 @@ defaults.alpha = 0.05; % standard threshold for statistical significance (e.g., 
 % Define filenames used for all subjects
 filenames.digitize = '_elec_pos_trim.pos'; % obtained from Polhemus
 filenames.uni.preproc = '_unimodal_preprocessed'; % this assumes all unimodal conditions are in one EEG file
-filenames.uni.source_power = '_power-source-norm_shuffle'; % output of source_reconstruct_unimodal(), one per unimodal condition
+filenames.uni.source_power = '_power-source-norm'; % output of source_reconstruct_unimodal(), one per unimodal condition
 filenames.uni.source_itpc = '_itpc-source-norm'; % output of source_reconstruct_unimodal(), one per unimodal condition
 filenames.multi.preproc = '_multimodal-encoding_preprocessed'; % this assumes a file with only encoding data, not encoding + recall
 filenames.multi.source_ROIs = '_multimodal_sources-flipped'; % this contains time-series data for each source-level ROI (vis, aud left, aud right)
@@ -112,19 +113,21 @@ trialcodes.uni.blk = 3;
 trialcodes.beh.correct = 1;
 trialcodes.beh.incorrect = 0;
 
-% Define subject codes as strings (not char, else they merge into one string)
-subject_codes = string(1:24); % e.g. ["101","102","103"...], or ["con1","con2","exp1"...]
+% Define subject codes based on a directory with one subfolder per participant
+% Note: the subfolders should be named exactly as the participant codes (e.g., 'sub-1', or 'con101'); each such folder must
+% include a subfolder named 'eeg' (following BIDS convention)
+subject_codes = get_subjects_list(paths.data.derivative);
 
 
 %% Define any exceptions
 
 % Mark exceptions (leave the sub-structures empty if no exceptions occurred)
 exceptions.digitize = {}; % subjects for whom any electrodes were wrongly digitized 
-exceptions.digitize = {'3' {'D32'}}; % a cell with column 1 = subject codes as char, and column 2 = one cell per subject with electrode names as char, e.g. {'3' {'D32'}; '10' {'A1','B12'}}
+exceptions.digitize = {'sub-3' {'D32'}}; % a cell with column 1 = subject codes as char, and column 2 = one cell per subject with electrode names as char, e.g. {'3' {'D32'}; '10' {'A1','B12'}}
 
 exceptions.conditions = {}; % subjects who lack data in a certain condition
-exceptions.conditions.uni.vis = {'13'}; % fieldname = abbreviated condition name; value = a cell of chars
-exceptions.conditions.uni.blk = {'13'}; % fieldname = abbreviated condition name; value = a cell of chars
+exceptions.conditions.uni.vis = {'sub-13'}; % fieldname = abbreviated condition name; value = a cell of chars
+exceptions.conditions.uni.blk = {'sub-13'}; % fieldname = abbreviated condition name; value = a cell of chars
 exceptions.conditions.uni.aud = {};
 
 
@@ -134,7 +137,7 @@ exceptions.conditions.uni.aud = {};
 create_subject_headmodels(paths, filenames, defaults, exceptions, subject_codes);
 
 % Source-reconstruct unimodal data (passive - can run in the background)
-source_reconstruct_unimodal(paths, filenames, defaults, exceptions, trialcodes, subject_codes, {'aud' 'vis'});
+source_reconstruct_unimodal(paths, filenames, defaults, exceptions, trialcodes, subject_codes, [], 'baseline');
 
 % Get group-level voxels (interactive user input required)
 voxel_table = extract_unimodal_group_peak_voxels(paths, filenames, defaults, exceptions, subject_codes);

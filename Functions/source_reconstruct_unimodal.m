@@ -1,4 +1,4 @@
-function source_reconstruct_unimodal(paths, filenames, defaults, exceptions, trialcodes, subjects_to_process, conditions)
+function source_reconstruct_unimodal(paths, filenames, defaults, exceptions, trialcodes, subjects_to_process, conditions, normalize)
 % SOURCE_RECONSTRUCT_UNIMODAL - Reconstruct unimodal data at the source level
 % This loads data from create_subject_headmodels() and reconstructs EEG data from all specified unimodal conditions (e.g., visual, auditory)
 % at the source level. It stores the source-level time series data and source plots per subject.
@@ -12,6 +12,7 @@ function source_reconstruct_unimodal(paths, filenames, defaults, exceptions, tri
 %   subjects_to_process (array of str): One string per subject code, for all study subjects (subject_codes) or a subset of subjects to analyse
 %   conditions (cell): A cell array containing abbreviated unimodal conditions as characters, if only some conditions are 
 %                      to be processed. If empty, defaults to the fieldnames of trialcodes.uni
+%   normalize (ch or str): One of 'shuffle', 'balanced', or 'baseline' - choice of how to normalize evoked power & ITPC at source level, passed to normalize_output() 
 %
 % Outputs (saved to disk):
 %   grid_sl (struct): The leadfield grid from create_subject_headmodels() but Laplacian-transformed
@@ -39,21 +40,31 @@ if isempty(conditions)
     conditions = fieldnames(trialcodes.uni);
 end
 
+% Handle char or str as input for normalize
+if isstring(normalize)
+    normalize = char(normalize);
+end
+
 % To catch any errors
 subjects_failed = [];
 
-for s = subjects_to_process
+for s = 1:length(subjects_to_process)
 
     try
 
         %% Load data
 
         % Subject-specific input paths
-        subj_code = char(s); % Get subject code as a char for compatibility with filenames
-        paths_subj.derivative.eeg = fullfile(paths.data.derivative, ['sub-' subj_code], 'eeg\');
-        load([paths_subj.derivative.eeg 'sub-' subj_code filenames.uni.preproc], 'preproc_data');
-        load([paths_subj.derivative.eeg 'sub-' subj_code filenames.elec_aligned], 'elec_ft');
-        load([paths_subj.derivative.eeg 'sub-' subj_code filenames.leadfield], 'grid');
+        subj_code = subjects_to_process{s}; % Get subject code
+        paths_subj.derivative.eeg = fullfile(paths.data.derivative, subj_code, 'eeg');
+
+        % If only ONE unimodal file exists, load it ONCE here
+        if ~isstruct(filenames.uni.preproc)
+            load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.uni.preproc]), 'preproc_data');
+        end
+
+        load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.elec_aligned]), 'elec_ft');
+        load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield]), 'grid');
 
         %% Loop through selected unimodal conditions
 
@@ -61,20 +72,32 @@ for s = subjects_to_process
 
             cond = conditions{i}; % condition abbreviation as char
 
+            % If there are different files per condition, load the right one here
+            if isstruct(filenames.uni.preproc)
+                preproc_suffix = filenames.uni.preproc.(cond);
+                load(fullfile(paths_subj.derivative.eeg, [subj_code preproc_suffix]), 'preproc_data');
+            end
+
             % Handle exception: no data available for a given subject in a given condition
-            if any(strcmp(cond, fieldnames(exceptions.conditions.uni))) && ~isempty(exceptions.conditions.uni.(cond))
-                if any(strcmp(subj_code, exceptions.conditions.uni.(cond)(:)))
+            if isfield(exceptions, 'conditions') && isfield(exceptions.conditions, 'uni') ...
+                    && isfield(exceptions.conditions.uni, cond)
+
+                skip_list = exceptions.conditions.uni.(cond);
+
+                if ~isempty(skip_list) && any(strcmp(subj_code, string(skip_list)))
                     fprintf('\nEXCEPTION - subj %s: skipping unimodal %s condition\n', subj_code, cond);
                     continue
                 end
-            end
-            
+             end    
+           
             % Exception: remove wrongly digitized electrodes from the data structure, if any
             preproc_data = handle_exception_digitize(exceptions, subj_code, preproc_data);
 
             % Select data for the specified condition
+            trial_code = trialcodes.uni.(cond);
+
             cfg = [];
-            if isempty(trialcodes.uni.(cond))
+            if isempty(trial_code) || strcmp(string(trial_code), "all")
                 cfg.trials = 'all'; % Use all trials if no specific code defined
                 fprintf('No trial code specified - using all %d trials\n', length(preproc_data.trial));
             elseif isnumeric(preproc_data.trialinfo)
@@ -94,9 +117,9 @@ for s = subjects_to_process
                 %% Scalp Current Density transformation
 
                 % Check if this step has already done
-                scd_file     = fullfile(paths_subj.derivative.eeg, ['sub-' subj_code '_aud_scd.mat']);
-                grid_file    = fullfile(paths_subj.derivative.eeg, ['sub-' subj_code filenames.leadfield_sl '.mat']);
-                elec_file    = fullfile(paths_subj.derivative.eeg, ['sub-' subj_code '_aud_elec_scd.mat']);
+                scd_file     = fullfile(paths_subj.derivative.eeg, [subj_code '_aud_scd.mat']);
+                grid_file    = fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield_sl '.mat']);
+                elec_file    = fullfile(paths_subj.derivative.eeg, [subj_code '_aud_elec_scd.mat']);
 
                 if exist(scd_file,'file') && exist(grid_file,'file') && exist(elec_file,'file')
 
@@ -170,7 +193,7 @@ for s = subjects_to_process
                     ft_topoplotTFR(cfg, power_diff);
 
                     % Save the plot and close
-                    saveas(f, fullfile(paths.outputs.uni_aud_scd ,[subj_code '_aud_raw-scd.jpg']));
+                    saveas(f, fullfile(paths.outputs.uni_aud_scd, [subj_code '_aud_raw-scd.jpg']));
                     close(f);
 
                 end
@@ -195,33 +218,39 @@ for s = subjects_to_process
             % It's in mm, which is already the unit used in the beamformer
             [source_trials, ~] = beamformer(data_for_lcmv, [], elec_for_lcmv, grid_for_lcmv, defaults.vol.vol, []);
 
-%             % Compute power at source level (trial-level, avg of time & freq) and normalize it by the baseline
-%             power_source = compute_power(source_trials, defaults, true, false);
-%             power_source_norm = normalize_output([], power_source, defaults, 'baseline');
-% 
-%             % Average across time & frequency, if baseline normalization was chosen
-%             power_source_norm = average_time_freq(power_source_norm, defaults);
+            % Compute power at source level 
+            if strcmp(normalize, 'baseline')
+                power_source = compute_power(source_trials, defaults, true, false); % don't average over time, to allow for baseline correction
+            else % balanced or shuffle
+                power_source = compute_power(source_trials, defaults, true, true); % average over time & freq, else the data has too many dimensions
+            end
 
-            % TEMP: test shuffled permutation for all subjects, seed=0, nperm=100 
-            power_source = compute_power(source_trials, defaults, true, true);
-            [perms_mat, power_source_norm] = normalize_output(source_trials, power_source, defaults, 'shuffle');
+            % Normalize by the method chosen
+            power_source_norm = normalize_output(source_trials, power_source, defaults, normalize);
+
+            % Average over time & freq, if baseline correction was used (else, this function has no effect)
+            power_source_norm = average_time_freq(power_source_norm, defaults); 
 
             % Store normalized power estimated at all sources
-            save([paths_subj.derivative.eeg 'sub-' subj_code '_' cond filenames.uni.source_power], 'power_source_norm');
-            % TEMP: store the permutation matrix to assess seed stability
-            save([paths_subj.derivative.eeg 'sub-' subj_code '_' cond '_perm-matrix.mat'], 'perms_mat');
+            save(fullfile(paths_subj.derivative.eeg, [subj_code '_' cond filenames.uni.source_power]), 'power_source_norm');
+            
 
+            % NOTE: computing the ITPC takes longer than power; comment this part out if irrelevant to your analyses
+            % Compute ITPC at source level 
+            if strcmp(normalize, 'baseline')
+                itpc_source = compute_itpc(source_trials, defaults, false); % don't average over time, to allow for baseline correction
+            else % balanced or shuffle
+                itpc_source = compute_itpc(source_trials, defaults, true); % average over time & freq, else the data has too many dimensions
+            end
 
-%             % NOTE: computing the ITPC takes longer than power; comment this part out if irrelevant to your analyses
-%             % Compute ITPC at source level (trial-level, avg of time & freq) and normalize it by shuffled data
-%             itpc_source = compute_itpc(source_trials, defaults, false);
-%             itpc_source_norm = normalize_output(source_trials, itpc_source, defaults, 'baseline');
-% 
-%             % Average across time & frequency, if baseline normalization was chosen
-%             itpc_source_norm = average_time_freq(itpc_source_norm, defaults);
-% 
-%             % Store normalized ITPC estimated at all sources
-%             save(fullfile(paths_subj.derivative.eeg, [ subj_code '_' cond filenames.uni.source_itpc]), 'itpc_source_norm');
+            % Normalize by the method chosen
+            itpc_source_norm = normalize_output(source_trials, itpc_source, defaults, normalize);
+
+            % Average over time & freq, if baseline correction was used (else, this function has no effect)
+            itpc_source_norm = average_time_freq(itpc_source_norm, defaults); 
+
+            % Store normalized ITPC estimated at all sources
+            save(fullfile(paths_subj.derivative.eeg, [subj_code '_' cond filenames.uni.source_itpc]), 'itpc_source_norm');
 
             
             %% Plots
@@ -229,14 +258,14 @@ for s = subjects_to_process
             if (strcmp(cond, 'aud')) || (strcmp(cond, 'vis'))
 
                 %% Plot: whole brain - itpc
-% 
-%                 % Prepare data for plots
-%                 [~, data_for_mri_plot_itpc] = prepare_source_plots(itpc_source_norm, defaults, grid_for_lcmv);
-% 
-%                 % Plot
-%                 plot_peak_voxel(data_for_mri_plot_itpc, defaults);
-%                 saveas(gcf, [paths.outputs.(['uni_' cond '_whole']) '\sub-' subj_code '_' cond '_whole-brain-itpc.jpg']);  
-%                 close(gcf);
+
+                % Prepare data for plots
+                [~, data_for_mri_plot_itpc] = prepare_source_plots(itpc_source_norm, defaults, grid_for_lcmv);
+
+                % Plot
+                plot_peak_voxel(data_for_mri_plot_itpc, defaults);
+                saveas(gcf, fullfile(paths.outputs.(['uni_' cond '_whole']), [subj_code '_' cond '_whole-brain-itpc.jpg']));  
+                close(gcf);
 
                 
                 %% Plot: whole brain - power
@@ -246,7 +275,7 @@ for s = subjects_to_process
 
                 % Plot
                 plot_peak_voxel(data_for_mri_plot, defaults);
-                saveas(gcf, [paths.outputs.(['uni_' cond '_whole']) '\sub-' subj_code '_' cond '_whole-brain-power.jpg']);  
+                saveas(gcf, fullfile(paths.outputs.(['uni_' cond '_whole']), [subj_code '_' cond '_whole-brain-power.jpg']));  
                 close(gcf);
 
 
@@ -284,17 +313,19 @@ for s = subjects_to_process
                     plot_peak_voxel(data_to_plot.(name), defaults); % plot dominant voxel for this subject and condition
 
                     % Save the plot and close
-                    saveas(gcf, [paths.outputs.(['uni_' cond '_voxels']) '\sub-' subj_code '_' name '_peak-voxel.jpg']);   
+                    saveas(gcf, fullfile(paths.outputs.(['uni_' cond '_voxels']), [subj_code '_' name '_peak-voxel.jpg']));   
                     close(gcf);
                 end
             end
         end
 
-    fprintf('\n✅ Subj %s processed successfully.\n', subj_code)
+        fprintf('\n✅ Subj %s processed successfully.\n', subj_code)
 
-    catch 
-        subjects_failed = [subjects_failed s];
+    catch ME
+        subjects_failed = [subjects_failed string(subj_code)];
+        fprintf('\n❌ %s failed: %s\n', subj_code, ME.message);
     end
+
 end
 
 if ~isempty(subjects_failed)
