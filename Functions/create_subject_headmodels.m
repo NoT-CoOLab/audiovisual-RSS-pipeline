@@ -54,10 +54,10 @@ for s = 1:length(subjects_to_process)
     elec_out = fullfile(paths_subj.derivative.eeg, [subj_code filenames.elec_aligned '.mat']);
     lf_out   = fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield '.mat']);
 
-    % if exist(elec_out, 'file') && exist(lf_out, 'file')
-    %     fprintf('\n⏭ %s already processed (found elec + leadfield). Skipping.\n', subj_code);
-    %     continue
-    % end
+    if exist(elec_out, 'file') && exist(lf_out, 'file')
+        fprintf('\n⏭ %s already processed (found elec + leadfield). Skipping.\n', subj_code);
+        continue
+    end
 
     % Load the file containing individually digitized electrode positions
     filename_subj_digitize = fullfile(paths_subj.raw.eeg, [subj_code, filenames.digitize]); 
@@ -143,7 +143,7 @@ for s = 1:length(subjects_to_process)
 
     %% Load unimodal preprocessed data
     if isstruct(filenames.uni.preproc)
-        load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.uni.preproc.aud]), 'preproc_data'); % Manage multiple unimodal files case
+        load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.uni.preproc.aud]), 'preproc_data'); % Handle case where separate unimodal files exist (e.g., aud and vis)
     else
         load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.uni.preproc]), 'preproc_data');
     end
@@ -169,7 +169,7 @@ for s = 1:length(subjects_to_process)
     save(fullfile(paths_subj.derivative.eeg, [subj_code filenames.elec_aligned]), 'elec_ft') 
     save(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield]), 'grid')
 
-    fprintf('\n✅ Subj %s processed successfully.\n', subj_code)
+    fprintf('\n✅ %s processed successfully.\n', subj_code)
 
     catch ME
         subjects_failed = [subjects_failed string(subj_code)];
