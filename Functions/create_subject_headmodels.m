@@ -35,16 +35,29 @@ bem_fid.unit    = 'mm';
 % To catch any errors
 subjects_failed = [];
 
-for s = subjects_to_process
+for s = 1:length(subjects_to_process)
 
     try
 
     %% Load data
 
     % Subject-specific input paths
-    subj_code = char(s); % Get subject code as a char for compatibility with filenames
+    subj_code = subjects_to_process{s}; % Get subject code as a char for compatibility with filenames
+
     paths_subj.raw.eeg = fullfile(paths.data.raw, subj_code, 'eeg');
     paths_subj.derivative.eeg = fullfile(paths.data.derivative, subj_code, 'eeg');
+    
+    output_dir = fullfile(paths.data.derivative, subj_code, 'eeg');
+    [~] = setup_dir(output_dir, false);
+
+    % Skip subject if already processed
+    elec_out = fullfile(output_dir, [subj_code filenames.elec_aligned '.mat']);
+    lf_out   = fullfile(output_dir, [subj_code filenames.leadfield '.mat']);
+
+    if exist(elec_out, 'file') && exist(lf_out, 'file')
+        fprintf('\n⏭ %s already processed (found elec + leadfield). Skipping.\n', subj_code);
+        continue
+    end
 
     % Load the file containing individually digitized electrode positions
     filename_subj_digitize = fullfile(paths_subj.raw.eeg, [subj_code, filenames.digitize]); 
@@ -130,7 +143,7 @@ for s = subjects_to_process
 
     %% Load unimodal preprocessed data
 
-    load(fullfile(paths_subj.raw.eeg, [subj_code filenames.uni.preproc]), 'preproc_data');
+    load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.uni.preproc]), 'preproc_data');
 
     % Exception: remove wrongly digitized electrodes from the preproc_data structure as well
     if ~isempty(exceptions.digitize) && any(strcmp(subj_code, exceptions.digitize(:,1)))
@@ -150,15 +163,14 @@ for s = subjects_to_process
 
 
     %% Save subject-specific variables
-    output_dir = fullfile(paths_subj.derivative.eeg);
-    [~] = setup_dir(output_dir, false);
     save(fullfile(output_dir, [subj_code filenames.elec_aligned]), 'elec_ft') 
     save(fullfile(output_dir, [subj_code filenames.leadfield]), 'grid')
 
     fprintf('\n✅ Subj %s processed successfully.\n', subj_code)
 
-    catch 
+    catch ME
         subjects_failed = [subjects_failed s];
+        fprintf('\n❌ Subj %s failed: %s\n', char(s), ME.message);
     end
 
 end
