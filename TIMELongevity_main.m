@@ -94,7 +94,6 @@ defaults.alpha = 0.05; % standard threshold for statistical significance (e.g., 
 
 % Define filenames used for all subjects
 filenames.digitize = '_elec_pos_trim.pos'; % obtained from Polhemus
-filenames.uni.preproc = '_task-uni_preprocessed_fs-512'; % this assumes all unimodal conditions are in one EEG file
 filenames.uni.source_power = '_power-source-norm_base'; % output of source_reconstruct_unimodal(), one per unimodal condition
 filenames.uni.source_itpc = '_itpc-source-norm_base'; % output of source_reconstruct_unimodal(), one per unimodal condition
 filenames.multi.preproc = '_task-ratings_preprocessed_fs-512.mat'; % this assumes a file with only encoding data, not encoding + recall
@@ -103,6 +102,13 @@ filenames.elec_aligned = '_elec_ft'; % output of create_subject_headmodels()
 filenames.leadfield = '_grid'; % output of create_subject_headmodels()
 filenames.leadfield_sl = '_grid_sl_finite'; % output of source_reconstruct_unimodal()
 
+% Unimodal task - Option A: single file for all unimodal conditions
+% filenames.uni.preproc = '_unimodal_preprocessed_fs-512.mat'; % this assumes all unimodal conditions are in one EEG file
+
+% Option B: different unimodal files per condition
+filenames.uni.preproc = struct();
+filenames.uni.preproc.aud = '_task-uni_preprocessed_fs-512.mat'; % unimodal sounds recording
+filenames.uni.preproc.vis = '_task-ratings_preprocessed_fs-512.mat'; % unimodal videos recording
 
 %% Setup trial & subject codes
 
@@ -113,7 +119,7 @@ trialcodes.beh.correct = 1;
 trialcodes.beh.incorrect = 0;
 
 % Define subject codes as strings (not char, else they merge into one string)
-subject_codes = get_subjects_list(paths); % e.g. ["101","102","103"...], or ["con1","con2","exp1"...]
+subject_codes = get_subjects_list(paths.data.raw); % e.g. ["101","102","103"...], or ["con1","con2","exp1"...]
 
 
 %% Define any exceptions
@@ -134,7 +140,7 @@ exceptions.conditions = {}; % subjects who lack data in a certain condition
 create_subject_headmodels(paths, filenames, defaults, exceptions, subject_codes);
 
 % Source-reconstruct unimodal data (passive - can run in the background)
-source_reconstruct_unimodal(paths, filenames, defaults, exceptions, trialcodes, subject_codes, []);
+source_reconstruct_unimodal(paths, filenames, defaults, exceptions, trialcodes, subject_codes, [], 'balanced');
 
 % Get group-level voxels (interactive user input required)
 voxel_table = extract_unimodal_group_peak_voxels(paths, filenames, defaults, exceptions, subject_codes);
