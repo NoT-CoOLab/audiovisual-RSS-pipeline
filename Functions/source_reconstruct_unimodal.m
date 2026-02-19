@@ -42,15 +42,15 @@ end
 % To catch any errors
 subjects_failed = [];
 
-for s = subjects_to_process
+for s = 1:length(subjects_to_process)
 
     try
 
         %% Load data
 
         % Subject-specific input paths
-        subj_code = char(s); % Get subject code as a char for compatibility with filenames
-        paths_subj.derivative.eeg = fullfile(paths.data.derivative, subj_code, 'eeg\');
+        subj_code = subjects_to_process{s}; % Get subject code
+        paths_subj.derivative.eeg = fullfile(paths.data.derivative, subj_code, 'eeg');
 
         load([paths_subj.derivative.eeg  subj_code filenames.elec_aligned], 'elec_ft');
         load([paths_subj.derivative.eeg  subj_code filenames.leadfield], 'grid');
@@ -62,7 +62,7 @@ for s = subjects_to_process
             cond = conditions{i,1}; % condition abbreviation as char
 
             % Handle exception: no data available for a given subject in a given condition
-             if isfield(exceptions, 'conditions') && isfield(exceptions.conditions, 'uni') ...
+            if isfield(exceptions, 'conditions') && isfield(exceptions.conditions, 'uni') ...
                     && isfield(exceptions.conditions.uni, cond)
 
                 skip_list = exceptions.conditions.uni.(cond);
@@ -74,15 +74,21 @@ for s = subjects_to_process
             end
             
             % Load appropriate preprocessed file based on modality
-            % TODO: manage EXCEPTION: for the longevity project Visual uses multimodal file for the reconstruction (unimodal visual data not available)
-            load([paths_subj.derivative.eeg  subj_code filenames.uni.preproc], 'preproc_data');
-           
+            % EXCEPTION: Visual uses multimodal file for the reconstruction (unimodal visual data not available)
+            if strcmp('aud', cond)
+                load([paths_subj.derivative.eeg  subj_code filenames.uni.preproc], 'preproc_data');
+            elseif strcmp('vis', cond)
+                load([paths_subj.derivative.eeg  subj_code filenames.multi.preproc], 'preproc_data');
+            end
+
             % Exception: remove wrongly digitized electrodes from the data structure, if any
             preproc_data = handle_exception_digitize(exceptions, subj_code, preproc_data);
 
             % Select data for the specified condition
+            trial_code = trialcodes.uni.(cond);
+
             cfg = [];
-            if isempty(trialcodes.uni.(cond))
+            if isempty(trial_code) || strcmp(string(trial_code), "all")
                 cfg.trials = 'all'; % Use all trials if no specific code defined
                 fprintf('No trial code specified - using all %d trials\n', length(preproc_data.trial));
             elseif isnumeric(preproc_data.trialinfo)
@@ -204,8 +210,8 @@ for s = subjects_to_process
             [source_trials, ~] = beamformer(data_for_lcmv, [], elec_for_lcmv, grid_for_lcmv, defaults.vol.vol, []);
 
             % Compute power at source level (trial-level, avg of time & freq) and normalize it by the baseline
-            power_source = compute_power(source_trials, defaults, true, false);
-            power_source_norm = normalize_output([], power_source, defaults, 'baseline');
+            power_source = compute_power(source_trials, defaults, true, true);
+            power_source_norm = normalize_output(source_trials, power_source, defaults, 'balanced');
 
             % Average across time & frequency, if baseline normalization was chosen
             power_source_norm = average_time_freq(power_source_norm, defaults);
@@ -216,8 +222,8 @@ for s = subjects_to_process
 
             % NOTE: computing the ITPC takes longer than power; comment this part out if irrelevant to your analyses
             % Compute ITPC at source level (trial-level, avg of time & freq) and normalize it by shuffled data
-            itpc_source = compute_itpc(source_trials, defaults, false);
-            itpc_source_norm = normalize_output(source_trials, itpc_source, defaults, 'baseline');
+            itpc_source = compute_itpc(source_trials, defaults, true);
+            itpc_source_norm = normalize_output(source_trials, itpc_source, defaults, 'balanced');
 
             % Average across time & frequency, if baseline normalization was chosen
             itpc_source_norm = average_time_freq(itpc_source_norm, defaults);
@@ -292,12 +298,12 @@ for s = subjects_to_process
             end
         end
 
-    fprintf('\n✅ Subj %s processed successfully.\n', subj_code)
+        fprintf('\n✅ Subj %s processed successfully.\n', subj_code)
 
-    catch 
+    catch ME
         subjects_failed = [subjects_failed s];
+        fprintf('\n❌ Subj %s failed: %s\n', char(s), ME.message);
     end
-end
 
 if ~isempty(subjects_failed)
     fprintf('\n⚠ WARNING: The code failed for the following subjects:\n')

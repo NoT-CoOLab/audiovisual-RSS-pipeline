@@ -23,12 +23,12 @@ if strcmp(normalize, 'shuffle')
 
     %% Configure parameters
 
-    % Check if output was computed at trial or ERP level (both valid)
-%     if isfield(power_or_itpc, 'trialinfo') && (length(power_or_itpc.trialinfo) >1) % trial level
-%         avg_trials = false; 
-%     else 
-%         avg_trials = true; % always the case for ITPC
-%     end
+    % % Check if output was computed at trial or ERP level (both valid)
+    % if isfield(power_or_itpc, 'trialinfo') && (length(power_or_itpc.trialinfo) >1) % trial level
+    %     avg_trials = false; 
+    % else 
+    %     avg_trials = true; % always the case for ITPC
+    % end
 
     % Check if values have been averaged across time and frequency
     if (length(power_or_itpc.time) > 1) || (length(power_or_itpc.freq) > 1) 
@@ -86,7 +86,7 @@ elseif strcmp(normalize, 'baseline')
     cfg = [];
     cfg.baseline     = defaults.baseline;
     cfg.baselinetype = 'relchange'; % relative change from baseline: data - baseline ./ baseline     
-    cfg.parameter = output_type;
+    cfg.parameter =  convertStringsToChars(output_type);
 
     % Check if the baseline exists
     if min(power_or_itpc.time) > defaults.baseline(1)
