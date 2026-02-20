@@ -237,20 +237,20 @@ for s = 1:length(subjects_to_process)
 
             % NOTE: computing the ITPC takes longer than power; comment this part out if irrelevant to your analyses
             % Compute ITPC at source level 
-            if strcmp(normalize, 'baseline')
-                itpc_source = compute_itpc(source_trials, defaults, false); % don't average over time, to allow for baseline correction
-            else % balanced or shuffle
-                itpc_source = compute_itpc(source_trials, defaults, true); % average over time & freq, else the data has too many dimensions
-            end
-
-            % Normalize by the method chosen
-            itpc_source_norm = normalize_output(source_trials, itpc_source, defaults, normalize);
-
-            % Average over time & freq, if baseline correction was used (else, this function has no effect)
-            itpc_source_norm = average_time_freq(itpc_source_norm, defaults); 
-
-            % Store normalized ITPC estimated at all sources
-            save(fullfile(paths_subj.derivative.eeg, [subj_code '_' cond filenames.uni.source_itpc]), 'itpc_source_norm');
+%             if strcmp(normalize, 'baseline')
+%                 itpc_source = compute_itpc(source_trials, defaults, false); % don't average over time, to allow for baseline correction
+%             else % balanced or shuffle
+%                 itpc_source = compute_itpc(source_trials, defaults, true); % average over time & freq, else the data has too many dimensions
+%             end
+% 
+%             % Normalize by the method chosen
+%             itpc_source_norm = normalize_output(source_trials, itpc_source, defaults, normalize);
+% 
+%             % Average over time & freq, if baseline correction was used (else, this function has no effect)
+%             itpc_source_norm = average_time_freq(itpc_source_norm, defaults); 
+% 
+%             % Store normalized ITPC estimated at all sources
+%             save(fullfile(paths_subj.derivative.eeg, [subj_code '_' cond filenames.uni.source_itpc]), 'itpc_source_norm');
 
             
             %% Plots
@@ -259,13 +259,13 @@ for s = 1:length(subjects_to_process)
 
                 %% Plot: whole brain - itpc
 
-                % Prepare data for plots
-                [~, data_for_mri_plot_itpc] = prepare_source_plots(itpc_source_norm, defaults, grid_for_lcmv);
-
-                % Plot
-                plot_peak_voxel(data_for_mri_plot_itpc, defaults);
-                saveas(gcf, fullfile(paths.outputs.(['uni_' cond '_whole']), [subj_code '_' cond '_whole-brain-itpc.jpg']));  
-                close(gcf);
+%                 % Prepare data for plots
+%                 [~, data_for_mri_plot_itpc] = prepare_source_plots(itpc_source_norm, defaults, grid_for_lcmv);
+% 
+%                 % Plot
+%                 plot_peak_voxel(data_for_mri_plot_itpc, defaults);
+%                 saveas(gcf, fullfile(paths.outputs.(['uni_' cond '_whole']), [subj_code '_' cond '_whole-brain-itpc.jpg']));  
+%                 close(gcf);
 
                 
                 %% Plot: whole brain - power
