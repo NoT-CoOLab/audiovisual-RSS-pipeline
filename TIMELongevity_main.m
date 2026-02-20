@@ -31,6 +31,7 @@ paths.data.derivative = fullfile(paths.project_folder, 'derivatives'); % one sub
 paths.outputs.all = fullfile(paths.project_folder, 'outputs'); % output subfolders will be created in this directory
 paths.outputs.uni = fullfile(paths.outputs.all, 'unimodal'); % for unimodal condition outputs
 paths.outputs.multi = fullfile(paths.outputs.all, 'multimodal'); % for unimodal condition outputs
+paths.outputs.headmodel = fullfile(paths.outputs.all, 'headmodel'); % for headmodel sanity check outputs
 
 % Add code folder with subfolders to the MATLAB path
 addpath(genpath(paths.code));
@@ -39,6 +40,7 @@ addpath(genpath(paths.code));
 [~] = setup_dir(paths.outputs.all, false); % false = without a subfolder labelled as today's date
 [~] = setup_dir(paths.outputs.uni, false);
 [~] = setup_dir(paths.outputs.multi, false);
+[~] = setup_dir(paths.outputs.headmodel, false);
 
 %% ADD: If there is no derivative or output yet, then let the script create these directories
     % LH: Derivative has to exist, else there is no preproc_data. Could implement this if we integrate the preprocessing into
