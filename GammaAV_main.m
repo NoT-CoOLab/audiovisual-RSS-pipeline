@@ -82,6 +82,7 @@ defaults.trial_buffered = [-1 4]; % timeband in s including the full trial and p
 defaults.lcmv_bandpass_freqs = [(defaults.foi -17.5) (defaults.foi +17.5)]; % lower and upper frequency limits for the bandpass filter to apply before the LCMV beamformer for multimodal data
 defaults.backsort_bandpass_freqs = [(defaults.foi-2.5) (defaults.foi+2.5)]; % lower and upper frequency limits for the bandpass filter to apply before conversion of source-level multimodal data to Hilbert angles
 defaults.baseline = [-0.75 -0.25]; % timeband for baseline correction 
+defaults.normalize = 'baseline'; % Normalization approach for all power and ITPC data: 'baseline', 'shuffle', or 'balanced' (see normalize_output())
 
 % Define permutation parameters
 defaults.seed = 0; % default seed for reproducibility (an arbitrary number)
@@ -137,7 +138,7 @@ exceptions.conditions.uni.aud = {};
 create_subject_headmodels(paths, filenames, defaults, exceptions, subject_codes);
 
 % Source-reconstruct unimodal data (passive - can run in the background)
-source_reconstruct_unimodal(paths, filenames, defaults, exceptions, trialcodes, subject_codes, [], 'baseline');
+source_reconstruct_unimodal(paths, filenames, defaults, exceptions, trialcodes, subject_codes, []);
 
 % Get group-level voxels (interactive user input required)
 voxel_table = extract_unimodal_group_peak_voxels(paths, filenames, defaults, exceptions, subject_codes);

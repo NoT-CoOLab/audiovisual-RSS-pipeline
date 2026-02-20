@@ -132,17 +132,24 @@ for s = 1:length(subject_codes)
 
         %% Compute trial-level power to add to output table
 
-        % Get normalized evoked power at 40 Hz at the visual ROI per trial 
-        power_vis = compute_power(source_ROI_vis, defaults, false, false); % not bandpass-filtered
-        power_vis_norm = normalize_output(source_ROI_vis, power_vis, defaults, 'baseline');
+        % Get normalized evoked power at 40 Hz at the visual & auditory ROIs per trial 
+        if strcmp(defaults.normalize, 'baseline')
+            avg_time_freq = false;  % don't average over time, to allow for baseline correction
+        else % balanced or shuffle
+            avg_time_freq = true; % average over time & freq, else the data has too many dimensions
+        end
+        power_vis = compute_power(source_ROI_vis, defaults, false, avg_time_freq);
+        power_aud = compute_power(source_ROI_aud, defaults, false, avg_time_freq);
 
-        % Get normalized evoked power at 40 Hz at the auditory ROI per trial
-        power_aud = compute_power(source_ROI_aud, defaults, false, false); % not bandpass-filtered
-        power_aud_norm = normalize_output(source_ROI_aud, power_aud, defaults, 'baseline');
+        % Normalize by the method chosen
+        power_vis_norm = normalize_output(source_ROI_vis, power_vis, defaults, defaults.normalize);
+        power_aud_norm = normalize_output(source_ROI_aud, power_aud, defaults, defaults.normalize);
 
         % Average across time & frequency, if baseline normalization was chosen
-        power_vis_norm = average_time_freq(power_vis_norm, defaults);
-        power_aud_norm = average_time_freq(power_aud_norm, defaults);
+        if avg_time_freq == false
+            power_vis_norm = average_time_freq(power_vis_norm, defaults);
+            power_aud_norm = average_time_freq(power_aud_norm, defaults);
+        end
 
         % Match trial numbers to power values (in case of any missing trials)
         nr_trials = length(power_vis_norm.trialinfo); % total number of sorted trials

@@ -1,4 +1,4 @@
-function source_reconstruct_unimodal(paths, filenames, defaults, exceptions, trialcodes, subjects_to_process, conditions, normalize)
+function source_reconstruct_unimodal(paths, filenames, defaults, exceptions, trialcodes, subjects_to_process, conditions)
 % SOURCE_RECONSTRUCT_UNIMODAL - Reconstruct unimodal data at the source level
 % This loads data from create_subject_headmodels() and reconstructs EEG data from all specified unimodal conditions (e.g., visual, auditory)
 % at the source level. It stores the source-level time series data and source plots per subject.
@@ -6,13 +6,12 @@ function source_reconstruct_unimodal(paths, filenames, defaults, exceptions, tri
 % Inputs:
 %   paths (struct): Study-specific paths, including .fieldtrip.headmodel, .data.derivative
 %   filenames (struct): Study-specific filenames, including .digitize, .uni.preproc
-%   defaults (struct): Default project parameters including .vol,  .foi, .foi_band, .toi_band, .lay
+%   defaults (struct): Default project parameters including .vol,  .foi, .foi_band, .toi_band, .lay, .normalize
 %   exceptions (struct): Study-specific exceptions, including .digitize, .conditions
 %   trialcodes (struct): Study-specific numeric codes for the unimodal trial conditions, with one fieldname .uni.(cond) per condition
 %   subjects_to_process (array of str): One string per subject code, for all study subjects (subject_codes) or a subset of subjects to analyse
 %   conditions (cell): A cell array containing abbreviated unimodal conditions as characters, if only some conditions are 
 %                      to be processed. If empty, defaults to the fieldnames of trialcodes.uni
-%   normalize (ch or str): One of 'shuffle', 'balanced', or 'baseline' - choice of how to normalize evoked power & ITPC at source level, passed to normalize_output() 
 %
 % Outputs (saved to disk):
 %   grid_sl (struct): The leadfield grid from create_subject_headmodels() but Laplacian-transformed
@@ -38,11 +37,6 @@ paths.outputs.uni_vis_voxels = setup_dir(fullfile(paths.outputs.uni, 'vis', 'pea
 % This saves time (as opposed to rerunning this entire function separately for all conditions), as loading the preproc_data is what takes longest
 if isempty(conditions)
     conditions = fieldnames(trialcodes.uni);
-end
-
-% Handle char or str as input for normalize
-if isstring(normalize)
-    normalize = char(normalize);
 end
 
 % To catch any errors
@@ -219,17 +213,20 @@ for s = 1:length(subjects_to_process)
             [source_trials, ~] = beamformer(data_for_lcmv, [], elec_for_lcmv, grid_for_lcmv, defaults.vol.vol, []);
 
             % Compute power at source level 
-            if strcmp(normalize, 'baseline')
-                power_source = compute_power(source_trials, defaults, true, false); % don't average over time, to allow for baseline correction
+            if strcmp(defaults.normalize, 'baseline')
+                avg_time_freq = false; % don't average over time, to allow for baseline correction
             else % balanced or shuffle
-                power_source = compute_power(source_trials, defaults, true, true); % average over time & freq, else the data has too many dimensions
+                avg_time_freq = true; % average over time & freq, else the data has too many dimensions
             end
+            power_source = compute_power(source_trials, defaults, true, avg_time_freq); 
 
             % Normalize by the method chosen
-            power_source_norm = normalize_output(source_trials, power_source, defaults, normalize);
+            power_source_norm = normalize_output(source_trials, power_source, defaults, defaults.normalize);
 
-            % Average over time & freq, if baseline correction was used (else, this function has no effect)
-            power_source_norm = average_time_freq(power_source_norm, defaults); 
+            % Average over time & freq, if baseline correction was used
+            if avg_time_freq == false
+                power_source_norm = average_time_freq(power_source_norm, defaults); 
+            end
 
             % Store normalized power estimated at all sources
             save(fullfile(paths_subj.derivative.eeg, [subj_code '_' cond filenames.uni.source_power]), 'power_source_norm');
@@ -237,14 +234,14 @@ for s = 1:length(subjects_to_process)
 
             % NOTE: computing the ITPC takes longer than power; comment this part out if irrelevant to your analyses
             % Compute ITPC at source level 
-            if strcmp(normalize, 'baseline')
+            if strcmp(defaults.normalize, 'baseline')
                 itpc_source = compute_itpc(source_trials, defaults, false); % don't average over time, to allow for baseline correction
             else % balanced or shuffle
                 itpc_source = compute_itpc(source_trials, defaults, true); % average over time & freq, else the data has too many dimensions
             end
 
             % Normalize by the method chosen
-            itpc_source_norm = normalize_output(source_trials, itpc_source, defaults, normalize);
+            itpc_source_norm = normalize_output(source_trials, itpc_source, defaults, defaults.normalize);
 
             % Average over time & freq, if baseline correction was used (else, this function has no effect)
             itpc_source_norm = average_time_freq(itpc_source_norm, defaults); 
