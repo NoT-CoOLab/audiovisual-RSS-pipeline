@@ -1,4 +1,4 @@
-function headmodel_p1_check(paths, subj_code, preproc_data, defaults, elec_ft, grid, vol_cm)
+function qc_headmodel_p1(paths, subj_code, preproc_data, defaults, elec_ft, grid, vol_cm)
 % Quick P1 sanity check after electrode alignment.
 %
 % This helper is meant as a *sanity check* after the manual electrodes realignment.
