@@ -23,7 +23,7 @@ function data_for_stats = backsort_trials_by_phase(paths, filenames, defaults, t
 fileExtFull = [fileExtBins fileExtGS fileExtRay]; % a filename extension to be added to stored data/plots, to identify the parameters chosen
 
 % Create output directories, if not yet available
-paths.outputs.multi_results = setup_dir(fullfile(paths.outputs.multi, 'trial-sorting', ['outputs' fileExtFull]), false); 
+paths.outputs.multi_results = setup_dir(fullfile(paths.outputs.multi, 'trial-sorting', ['outputs' fileExtFull]), true); 
 paths.outputs.multi_ind_phases = setup_dir(fullfile(paths.outputs.multi_results, 'individual-phases'), false);
 
 % Initialize variables to store the outputs for all subjects
