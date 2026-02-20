@@ -54,10 +54,10 @@ for s = 1:length(subjects_to_process)
     elec_out = fullfile(paths_subj.derivative.eeg, [subj_code filenames.elec_aligned '.mat']);
     lf_out   = fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield '.mat']);
 
-    % if exist(elec_out, 'file') && exist(lf_out, 'file')
-    %     fprintf('\n⏭ %s already processed (found elec + leadfield). Skipping.\n', subj_code);
-    %     continue
-    % end
+    if exist(elec_out, 'file') && exist(lf_out, 'file')
+        fprintf('\n⏭ %s already processed (found elec + leadfield). Skipping.\n', subj_code);
+        continue
+    end
 
     % Load the file containing individually digitized electrode positions
     filename_subj_digitize = fullfile(paths_subj.raw.eeg, [subj_code, filenames.digitize]); 
