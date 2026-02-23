@@ -60,6 +60,7 @@ for s = 1:length(subjects_to_process)
         load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.elec_aligned]), 'elec_ft');
         load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield]), 'grid');
 
+
         %% Loop through selected unimodal conditions
 
         for i = 1:numel(conditions)
@@ -104,13 +105,14 @@ for s = 1:length(subjects_to_process)
             end
             preproc_data_cond = ft_selectdata(cfg, preproc_data);
 
+
             %% Auditory only
     
             if strcmp(cond, 'aud')
 
                 %% Scalp Current Density transformation
 
-                % Check if this step has already done
+                % Check if this step was already done
                 scd_file     = fullfile(paths_subj.derivative.eeg, [subj_code '_aud_scd.mat']);
                 grid_file    = fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield_sl '.mat']);
                 elec_file    = fullfile(paths_subj.derivative.eeg, [subj_code '_aud_elec_scd.mat']);
@@ -208,8 +210,9 @@ for s = 1:length(subjects_to_process)
             %% Beamformer -> power & ITPC
     
             % Estimate time series at source level using a beamformer
-            % Using default vol structure -> it's the same for all subjects, as it accompanies the default MRI;
-            % It's in mm, which is already the unit used in the beamformer
+            % (Using default vol structure -> it's the same for all subjects, as it accompanies the default MRI)
+            % TODO (@Danying): in beamformer(), we convert the grid, elec, and vol to mm using ft_convert_units(), as in your original code. 
+            % This changes the grid.pos/elec.elecpos/vol.pos accordingly; however, the grid.leadfield values do not change. Is this correct?
             [source_trials, ~] = beamformer(data_for_lcmv, [], elec_for_lcmv, grid_for_lcmv, defaults.vol.vol, []);
 
             % Compute power at source level 

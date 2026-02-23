@@ -111,6 +111,7 @@ for s = 1:length(subjects_to_process)
     figure;
     ft_plot_mesh(elec_aligned_snapped.chanpos,'vertexcolor','red','vertexmarker','o') % plot aligned electrodes in red
     ft_plot_mesh(defaults.vol.vol.bnd(1), 'facecolor',[0.2 0.2 0.2], 'facealpha', 0.3, 'edgecolor', [1 1 1], 'edgealpha', 0.05);
+    saveas(gcf, fullfile(paths.outputs.headmodel, [subj_code '_elec-aligned.fig'])); % save as matlab figure for interactive rotation
 
     elec_ft = elec_aligned_snapped; % the 'final' electrode structure (fully aligned)
 
@@ -118,9 +119,6 @@ for s = 1:length(subjects_to_process)
     %% Prepare the subject-specific grid used for source reconstruction
 
     % Convert to cm to match gridpoints
-    % TODO (@Danying): Can we do this in mm, or is there a reason to use cm? 
-    % The default mri, default vol, and beamformer use mm. It would be nicer to have all in one unit.
-    % The implementation is easy; the question is whether that breaks anything down the line, as the leadfields' unit also changes
     vol_cm = ft_convert_units(defaults.vol.vol,'cm');
     elec_ft = ft_convert_units(elec_ft,'cm'); 
 
@@ -172,9 +170,9 @@ for s = 1:length(subjects_to_process)
     fprintf('\n✅ %s processed successfully.\n', subj_code)
     
     %% Quick P1 ERP source localization check after electrode alignment
-    % TODO (@Danying): Could you check if this part is correct?
+    % TODO (@Danying): Could you check if this part is correct and a valid sanity-check for the headmodels?
     % We tried with LCMV but something was off
-    qc_headmodel_p1(paths, subj_code, preproc_data, defaults, elec_ft, grid, vol_cm)
+    qc_headmodel_p1(paths, subj_code, preproc_data, defaults, elec_ft, grid, vol_cm);
     
     catch ME
         subjects_failed = [subjects_failed string(subj_code)];
