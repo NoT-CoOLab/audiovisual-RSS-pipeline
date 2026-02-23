@@ -3,12 +3,11 @@
 % Study: TIME LongevityEEG - Theta RSS
 %
 % Adapt the parameters specific to your study here, including:
-%   - Folder paths
-%   - Stimulation frequency
-%   - Subject codes
+%   - Folder paths and filenames
+%   - Analysis parameters
+%   - Subject and trial codes
 %
 % The pipeline includes:
-%   - Semi-automatic cleaning of EEG data (to be added here)
 %   - Source reconstruction of unimodal data and extraction of peak activity voxels
 %   - Source reconstruction of multimodal data and sign flipping
 %   - Backsorting trials based on their true phases (Δ audio-visual)
@@ -41,12 +40,6 @@ addpath(genpath(paths.code));
 [~] = setup_dir(paths.outputs.uni, false);
 [~] = setup_dir(paths.outputs.multi, false);
 [~] = setup_dir(paths.outputs.headmodel, false);
-
-%% ADD: If there is no derivative or output yet, then let the script create these directories
-    % LH: Derivative has to exist, else there is no preproc_data. Could implement this if we integrate the preprocessing into
-    % this pipeline. Output folders are created by the script (see above / within the larger functions)
-%% ADD: If we want to keep it all in BIDS, we should name it rawData and preprocData instead of raw and derivative
-    % LH: The folders? Could do
 
 % Initialize Fieldtrip
 paths.fieldtrip.base = setup_fieldtrip;
@@ -85,12 +78,13 @@ defaults.trial_buffered = [-1 4]; % timeband in s including the full trial and p
 defaults.lcmv_bandpass_freqs = [(defaults.foi -17.5) (defaults.foi +17.5)]; % lower and upper frequency limits for the bandpass filter to apply before the LCMV beamformer for multimodal data
 defaults.backsort_bandpass_freqs = [(defaults.foi-2.5) (defaults.foi+2.5)]; % lower and upper frequency limits for the bandpass filter to apply before conversion of source-level multimodal data to Hilbert angles
 defaults.baseline = [-0.75 -0.25]; % timeband for baseline correction 
+defaults.normalize = 'balanced'; % Normalization approach for all power and ITPC data: 'baseline', 'shuffle', or 'balanced' (see normalize_output())
 
 % Define permutation parameters
 defaults.seed = 0; % default seed for reproducibility (an arbitrary number)
 defaults.nperm_beh_std = 100; % number of permutations to compute the standard deviation of accuracy values across bins (trial backsorting)
+defaults.n_perm_shuffle = 100; % number of permutations for shuffled normalization
 defaults.alpha = 0.05; % standard threshold for statistical significance (e.g., for Rayleigh tests)
-
 
 %% Setup filenames 
 
