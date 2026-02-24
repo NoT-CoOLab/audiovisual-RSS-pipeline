@@ -73,12 +73,12 @@ defaults.foi = 40.0; % exact frequency of interest = frequency of stimulation
 defaults.foi_band = [(defaults.foi-0.5) (defaults.foi+0.5)]; % narrow band around the frequency of interest to average over
 defaults.foi_steps_pow_itpc = (defaults.foi-1):0.5:(defaults.foi+1); % min freq : steps : max freq to compute power and itpc
 defaults.toi_band = [0.75 2.75]; % narrow band around the time of interest to average over
-defaults.toi_steps_pow_itpc = -1:0.05:4; % min time : steps : max time to compute power and itpc
-defaults.trial_buffered = [-1 4]; % timeband in s including the full trial and pre-trial + post-trial buffers without stimulation
+defaults.toi_steps_pow_itpc = -2:0.05:4; % min time : steps : max time to compute power and itpc
+defaults.trial_buffered = [-2 4]; % timeband in s including the full trial and pre-trial + post-trial buffers without stimulation
 defaults.lcmv_bandpass_freqs = [(defaults.foi -17.5) (defaults.foi +17.5)]; % lower and upper frequency limits for the bandpass filter to apply before the LCMV beamformer for multimodal data
 defaults.backsort_bandpass_freqs = [(defaults.foi-2.5) (defaults.foi+2.5)]; % lower and upper frequency limits for the bandpass filter to apply before conversion of source-level multimodal data to Hilbert angles
-defaults.baseline = [-0.75 -0.25]; % timeband for baseline correction 
-defaults.normalize = 'balanced'; % Normalization approach for all power and ITPC data: 'baseline', 'shuffle', or 'balanced' (see normalize_output())
+defaults.baseline = [-1.75 -0.25]; % timeband for baseline correction 
+defaults.normalize = 'baseline'; % Normalization approach for all power and ITPC data: 'baseline', 'shuffle', or 'balanced' (see normalize_output())
 
 % Define permutation parameters
 defaults.seed = 0; % default seed for reproducibility (an arbitrary number)
