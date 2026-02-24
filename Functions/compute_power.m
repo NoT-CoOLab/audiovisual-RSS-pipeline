@@ -25,6 +25,7 @@ cfg = [];
 cfg.output = 'pow';
 cfg.toi = defaults.toi_steps_pow_itpc;
 cfg.foi = defaults.foi_steps_pow_itpc;
+cfg.pad = 'maxperlen';  % default
 
 if avg_trials==false
     cfg.keeptrials = 'yes';
@@ -32,7 +33,7 @@ end
 
 if defaults.foi < 8.0 % for theta: morlet wavelets
     cfg.method = 'wavelet';
-    cfg.width = 7;
+    cfg.width = 5;
     cfg.precision = 'single';  
 else % above (e.g., gamma): multitaper
     cfg.method = 'mtmconvol';
@@ -40,7 +41,6 @@ else % above (e.g., gamma): multitaper
     cfg.t_ftimwin = window * ones(size(cfg.foi)); % 1 s windows
     cfg.tapsmofrq = 1; % TODO: check why only one taper
     cfg.taper = 'dpss';
-    cfg.pad = 'maxperlen';  % default
     cfg.precision = 'single'; % save memory
 end
 
