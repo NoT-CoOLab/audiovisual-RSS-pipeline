@@ -172,7 +172,7 @@ for s = 1:length(subjects_to_process)
     %% Quick P1 ERP source localization check after electrode alignment
     % TODO (@Danying): Could you check if this part is correct and a valid sanity-check for the headmodels?
     % We tried with LCMV but something was off
-    qc_headmodel_p1(paths, subj_code, preproc_data, defaults, elec_ft, grid, vol_cm);
+    qc_headmodel_p1(paths, subj_code, preproc_data, defaults, elec_ft, grid, grid_sourcemodel, vol_cm);
     
     catch ME
         subjects_failed = [subjects_failed string(subj_code)];

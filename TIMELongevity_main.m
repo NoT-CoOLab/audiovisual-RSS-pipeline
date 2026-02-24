@@ -57,7 +57,7 @@ defaults.mri = load(fullfile(paths.fieldtrip.headmodel, 'standard_mri'), 'mri');
 defaults.vol = load(fullfile(paths.fieldtrip.headmodel, 'standard_bem'), 'vol'); % boundary element model, in mm
 defaults.grid = load(fullfile(paths.project_folder, 'template','grid.mat'));
 cfg = []; cfg.layout='biosemi128'; defaults.lay = ft_prepare_layout(cfg, []); clearvars cfg;
-defaults.atlas = ft_read_atlas(fullfile(paths.project_folder,'template','ROI_MNI_V4.nii'), 'format', 'aal', 'labelfile', fullfile(paths.project_folder,'template','ROI_MNI_V4.txt'));
+defaults.atlas = ft_read_atlas(fullfile(paths.fieldtrip.base,'template','atlas','aal','ROI_MNI_V4.nii'), 'format', 'aal', 'labelfile', fullfile(paths.project_folder,'template','ROI_MNI_V4.txt'));
 
 % Define fiducials as MRI coordinates
 % Note: use ft_sourceplot([], defaults.mri.mri) to check the positions yourself (click on the fiducial points)
@@ -136,7 +136,7 @@ exceptions.conditions = {}; % subjects who lack data in a certain condition
 create_subject_headmodels(paths, filenames, defaults, exceptions, subject_codes);
 
 % Source-reconstruct unimodal data (passive - can run in the background)
-source_reconstruct_unimodal(paths, filenames, defaults, exceptions, trialcodes, subject_codes, [], 'balanced');
+source_reconstruct_unimodal(paths, filenames, defaults, exceptions, trialcodes, subject_codes, []);
 
 % Get group-level voxels (interactive user input required)
 voxel_table = extract_unimodal_group_peak_voxels(paths, filenames, defaults, exceptions, subject_codes);
