@@ -3,12 +3,11 @@
 % Study: TIME LongevityEEG - Theta RSS
 %
 % Adapt the parameters specific to your study here, including:
-%   - Folder paths
-%   - Stimulation frequency
-%   - Subject codes
+%   - Folder paths and filenames
+%   - Analysis parameters
+%   - Subject and trial codes
 %
 % The pipeline includes:
-%   - Semi-automatic cleaning of EEG data (to be added here)
 %   - Source reconstruction of unimodal data and extraction of peak activity voxels
 %   - Source reconstruction of multimodal data and sign flipping
 %   - Backsorting trials based on their true phases (Δ audio-visual)
@@ -31,6 +30,7 @@ paths.data.derivative = fullfile(paths.project_folder, 'derivatives'); % one sub
 paths.outputs.all = fullfile(paths.project_folder, 'outputs'); % output subfolders will be created in this directory
 paths.outputs.uni = fullfile(paths.outputs.all, 'unimodal'); % for unimodal condition outputs
 paths.outputs.multi = fullfile(paths.outputs.all, 'multimodal'); % for unimodal condition outputs
+paths.outputs.headmodel = fullfile(paths.outputs.all, 'headmodel'); % for headmodel sanity check outputs
 
 % Add code folder with subfolders to the MATLAB path
 addpath(genpath(paths.code));
@@ -39,12 +39,7 @@ addpath(genpath(paths.code));
 [~] = setup_dir(paths.outputs.all, false); % false = without a subfolder labelled as today's date
 [~] = setup_dir(paths.outputs.uni, false);
 [~] = setup_dir(paths.outputs.multi, false);
-
-%% ADD: If there is no derivative or output yet, then let the script create these directories
-    % LH: Derivative has to exist, else there is no preproc_data. Could implement this if we integrate the preprocessing into
-    % this pipeline. Output folders are created by the script (see above / within the larger functions)
-%% ADD: If we want to keep it all in BIDS, we should name it rawData and preprocData instead of raw and derivative
-    % LH: The folders? Could do
+[~] = setup_dir(paths.outputs.headmodel, false);
 
 % Initialize Fieldtrip
 paths.fieldtrip.base = setup_fieldtrip;
@@ -62,7 +57,7 @@ defaults.mri = load(fullfile(paths.fieldtrip.headmodel, 'standard_mri'), 'mri');
 defaults.vol = load(fullfile(paths.fieldtrip.headmodel, 'standard_bem'), 'vol'); % boundary element model, in mm
 defaults.grid = load(fullfile(paths.project_folder, 'template','grid.mat'));
 cfg = []; cfg.layout='biosemi128'; defaults.lay = ft_prepare_layout(cfg, []); clearvars cfg;
-defaults.atlas = ft_read_atlas(fullfile(paths.project_folder,'template','ROI_MNI_V4.nii'), 'format', 'aal', 'labelfile', fullfile(paths.project_folder,'template','ROI_MNI_V4.txt'));
+defaults.atlas = ft_read_atlas(fullfile(paths.fieldtrip.base,'template','atlas','aal','ROI_MNI_V4.nii'), 'format', 'aal', 'labelfile', fullfile(paths.project_folder,'template','ROI_MNI_V4.txt'));
 
 % Define fiducials as MRI coordinates
 % Note: use ft_sourceplot([], defaults.mri.mri) to check the positions yourself (click on the fiducial points)
@@ -83,12 +78,13 @@ defaults.trial_buffered = [-1 4]; % timeband in s including the full trial and p
 defaults.lcmv_bandpass_freqs = [(defaults.foi -17.5) (defaults.foi +17.5)]; % lower and upper frequency limits for the bandpass filter to apply before the LCMV beamformer for multimodal data
 defaults.backsort_bandpass_freqs = [(defaults.foi-2.5) (defaults.foi+2.5)]; % lower and upper frequency limits for the bandpass filter to apply before conversion of source-level multimodal data to Hilbert angles
 defaults.baseline = [-0.75 -0.25]; % timeband for baseline correction 
+defaults.normalize = 'balanced'; % Normalization approach for all power and ITPC data: 'baseline', 'shuffle', or 'balanced' (see normalize_output())
 
 % Define permutation parameters
 defaults.seed = 0; % default seed for reproducibility (an arbitrary number)
 defaults.nperm_beh_std = 100; % number of permutations to compute the standard deviation of accuracy values across bins (trial backsorting)
+defaults.n_perm_shuffle = 100; % number of permutations for shuffled normalization
 defaults.alpha = 0.05; % standard threshold for statistical significance (e.g., for Rayleigh tests)
-
 
 %% Setup filenames 
 
@@ -140,7 +136,7 @@ exceptions.conditions = {}; % subjects who lack data in a certain condition
 create_subject_headmodels(paths, filenames, defaults, exceptions, subject_codes);
 
 % Source-reconstruct unimodal data (passive - can run in the background)
-source_reconstruct_unimodal(paths, filenames, defaults, exceptions, trialcodes, subject_codes, [], 'balanced');
+source_reconstruct_unimodal(paths, filenames, defaults, exceptions, trialcodes, subject_codes, []);
 
 % Get group-level voxels (interactive user input required)
 voxel_table = extract_unimodal_group_peak_voxels(paths, filenames, defaults, exceptions, subject_codes);

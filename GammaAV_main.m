@@ -3,12 +3,11 @@
 % Study: GammaAV
 %
 % Adapt the parameters specific to your study here, including:
-%   - Folder paths
-%   - Stimulation frequency
-%   - Subject codes
+%   - Folder paths and filenames
+%   - Analysis parameters
+%   - Subject and trial codes
 %
 % The pipeline includes:
-%   - Semi-automatic cleaning of EEG data (to be added here)
 %   - Source reconstruction of unimodal data and extraction of peak activity voxels
 %   - Source reconstruction of multimodal data and sign flipping
 %   - Backsorting trials based on their true phases (Δ audio-visual)
@@ -23,13 +22,15 @@ clear; close
 % restoredefaultpath; % this removes all custom paths added by the user
 
 % Define project-specific paths
+% TODO @Laura: make BIDS-compliant before uploading data to OSF at the end
 paths.project_folder = '\\analyse7\Project0417';
 paths.code = fullfile(paths.project_folder, 'code_GitHub', 'audiovisual-RSS-pipeline'); % contains this script and all functions called by it
 paths.data.raw = fullfile(paths.project_folder, 'raw'); % one subfolder per subject, named sub-[subject code]; each with two subfolders, 'beh' and 'eeg'
 paths.data.derivative = fullfile(paths.project_folder, 'derivative_Laura'); % one subfolder per subject, named sub-[subject code]; each with two subfolders, 'beh' and 'eeg'
-paths.outputs.all = fullfile(paths.project_folder,'outputs_Laura'); % output subfolders will be created in this directory
+paths.outputs.all = fullfile(paths.project_folder, 'outputs_Laura'); % output subfolders will be created in this directory
 paths.outputs.uni = fullfile(paths.outputs.all, 'unimodal'); % for unimodal condition outputs
 paths.outputs.multi = fullfile(paths.outputs.all, 'multimodal'); % for unimodal condition outputs
+paths.outputs.headmodel = fullfile(paths.outputs.all, 'headmodel'); % for headmodel sanity check outputs
 
 % Add code folder with subfolders to the MATLAB path
 addpath(genpath(paths.code));
@@ -38,12 +39,7 @@ addpath(genpath(paths.code));
 [~] = setup_dir(paths.outputs.all, false); % false = without a subfolder labelled as today's date
 [~] = setup_dir(paths.outputs.uni, false);
 [~] = setup_dir(paths.outputs.multi, false);
-
-%% ADD: If there is no derivative or output yet, then let the script create these directories
-    % LH: Derivative has to exist, else there is no preproc_data. Could implement this if we integrate the preprocessing into
-    % this pipeline. Output folders are created by the script (see above / within the larger functions)
-%% ADD: If we want to keep it all in BIDS, we should name it rawData and preprocData instead of raw and derivative
-    % LH: The folders? Could do
+[~] = setup_dir(paths.outputs.headmodel, false);
 
 % Initialize Fieldtrip
 paths.fieldtrip.base = setup_fieldtrip;
@@ -72,16 +68,17 @@ defaults.vox.lpa   = [9 112 26];
 defaults.vox.rpa   = [175 112 26];    
 defaults.vox.trans = defaults.mri.mri.transform;   % mri transformation matrix
 
-% Define default times (in s) and frequencies (in Hz) of interest for this study
+% Define default times (in seconds) and frequencies (in Hz) of interest for this study
 defaults.foi = 40.0; % exact frequency of interest = frequency of stimulation 
 defaults.foi_band = [(defaults.foi-0.5) (defaults.foi+0.5)]; % narrow band around the frequency of interest to average over
 defaults.foi_steps_pow_itpc = (defaults.foi-1):0.5:(defaults.foi+1); % min freq : steps : max freq to compute power and itpc
 defaults.toi_band = [0.75 2.75]; % narrow band around the time of interest to average over
-defaults.toi_steps_pow_itpc = -1:0.05:4; % min time : steps : max time to compute power and itpc
-defaults.trial_buffered = [-1 4]; % timeband in s including the full trial and pre-trial + post-trial buffers without stimulation
+defaults.toi_steps_pow_itpc = -2:0.05:4; % min time : steps : max time to compute power and itpc
+defaults.trial_buffered = [-2 4]; % timeband in s including the full trial and pre-trial + post-trial buffers without stimulation
 defaults.lcmv_bandpass_freqs = [(defaults.foi -17.5) (defaults.foi +17.5)]; % lower and upper frequency limits for the bandpass filter to apply before the LCMV beamformer for multimodal data
 defaults.backsort_bandpass_freqs = [(defaults.foi-2.5) (defaults.foi+2.5)]; % lower and upper frequency limits for the bandpass filter to apply before conversion of source-level multimodal data to Hilbert angles
-defaults.baseline = [-1 0]; % timeband for baseline correction 
+defaults.baseline = [-1.75 -0.25]; % timeband for baseline correction 
+defaults.normalize = 'baseline'; % Normalization approach for all power and ITPC data: 'baseline', 'shuffle', or 'balanced' (see normalize_output())
 
 % Define permutation parameters
 defaults.seed = 0; % default seed for reproducibility (an arbitrary number)
@@ -95,10 +92,10 @@ defaults.alpha = 0.05; % standard threshold for statistical significance (e.g., 
 % Define filenames used for all subjects
 filenames.digitize = '_elec_pos_trim.pos'; % obtained from Polhemus
 filenames.uni.preproc = '_unimodal_preprocessed'; % this assumes all unimodal conditions are in one EEG file
-filenames.uni.source_power = '_power-source-norm_blncd'; % output of source_reconstruct_unimodal(), one per unimodal condition
-filenames.uni.source_itpc = '_itpc-source-norm_blncd'; % output of source_reconstruct_unimodal(), one per unimodal condition
+filenames.uni.source_power = '_power-source-norm'; % output of source_reconstruct_unimodal(), one per unimodal condition
+filenames.uni.source_itpc = '_itpc-source-norm'; % output of source_reconstruct_unimodal(), one per unimodal condition
 filenames.multi.preproc = '_multimodal-encoding_preprocessed'; % this assumes a file with only encoding data, not encoding + recall
-filenames.multi.source_ROIs = '_multimodal_sources-flipped_blncd'; % this contains time-series data for each source-level ROI (vis, aud left, aud right)
+filenames.multi.source_ROIs = '_multimodal_sources-flipped'; % this contains time-series data for each source-level ROI (vis, aud left, aud right)
 filenames.elec_aligned = '_elec_ft'; % output of create_subject_headmodels()
 filenames.leadfield = '_grid'; % output of create_subject_headmodels()
 filenames.leadfield_sl = '_grid_sl_finite'; % output of source_reconstruct_unimodal()
@@ -137,7 +134,7 @@ exceptions.conditions.uni.aud = {};
 create_subject_headmodels(paths, filenames, defaults, exceptions, subject_codes);
 
 % Source-reconstruct unimodal data (passive - can run in the background)
-source_reconstruct_unimodal(paths, filenames, defaults, exceptions, trialcodes, subject_codes, [], 'baseline');
+source_reconstruct_unimodal(paths, filenames, defaults, exceptions, trialcodes, subject_codes, []);
 
 % Get group-level voxels (interactive user input required)
 voxel_table = extract_unimodal_group_peak_voxels(paths, filenames, defaults, exceptions, subject_codes);

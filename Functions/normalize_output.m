@@ -14,6 +14,12 @@ function output_norm = normalize_output(data_trials, power_or_itpc, defaults, no
 
 % Check if the input is a power or ITPC struct
 output_type = check_if_power_or_itpc(power_or_itpc);
+
+% Handle char or str as input for normalize
+if isstring(normalize)
+    normalize = char(normalize);
+end
+
     
 %% Option 1: normalize by shuffled data
 % This is the only valid option for data averaged across timepoints (one value per trial)

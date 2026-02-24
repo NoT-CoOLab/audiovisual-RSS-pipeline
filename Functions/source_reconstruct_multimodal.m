@@ -59,8 +59,7 @@ for s = 1:length(subjects_to_process)
 
 
         %% Bandpass-filter the data in case of a gamma-band stimulation frequency
-        % TODO: @Ele, what's your approach for theta? with/without bandpass filter and if so, which bandwidth?
-        % from ELE: What’s your take on this, @Danying?
+        % TODO (@Danying): what's the approach for theta? with/without bandpass filter and if so, which bandwidth?
         if defaults.foi > 30
             cfg = [];
             cfg.bpfilter = 'yes';
@@ -71,9 +70,8 @@ for s = 1:length(subjects_to_process)
 
 
         %% Reconstruct data at auditory ROIs
-        % TODO (@Danying): Why is the beamformer used differently in unimodal & multimodal auditory?
-        % In multimodal only, A) hemispheres are separated before LCMV, and B) bandpass-filtered SCD data are used to create the 
-        % beamformer filters before they are applied to unfiltered preproc_data
+        % Following the approach by Murzin et al. (2013) - additional bandpass filter and hemisphere separation to reconstruct
+        % time-series data
 
         % Apply Laplacian transformation to preprocessed multimodal data, with/without bandpass filter
         cfg = [];
@@ -108,7 +106,7 @@ for s = 1:length(subjects_to_process)
     
         % Get reconstructed multimodal time-series data at the visual ROI voxel
         cfg = [];
-        cfg.channel = sum(grid.inside(1:voxel_table.Voxel_Visual)); % TODO (@Viktor): confirm that we don't need to subtract 1 from the voxel number, because the same grid (not the default) was used here and in extract_unimodal_group_peak_voxels()
+        cfg.channel = sum(grid.inside(1:voxel_table.Voxel_Visual)); % TODO (@Viktor): I did not subtract 1 from the voxel number, because the same grid (not the default) was used here and in extract_unimodal_group_peak_voxels(). Please confirm if this is correct
         source_ROI_vis = ft_selectdata(cfg, source_trials_vis); % previously identified group level peak voxel (aud right)
 
 
