@@ -76,17 +76,11 @@ for s = 1:length(subjects_to_process)
             end
 
             % Handle exception: no data available for a given subject in a given condition
-            if isfield(exceptions, 'conditions') && isfield(exceptions.conditions, 'uni') ...
-                    && isfield(exceptions.conditions.uni, cond)
+            if is_exception(exceptions, subj_code, cond)
+                fprintf('\nEXCEPTION - %s: skipping unimodal %s condition\n', subj_code, cond);
+                continue
+            end
 
-                skip_list = exceptions.conditions.uni.(cond);
-
-                if ~isempty(skip_list) && any(strcmp(subj_code, string(skip_list)))
-                    fprintf('\nEXCEPTION - subj %s: skipping unimodal %s condition\n', subj_code, cond);
-                    continue
-                end
-             end    
-           
             % Exception: remove wrongly digitized electrodes from the data structure, if any
             preproc_data = handle_exception_digitize(exceptions, subj_code, preproc_data);
 

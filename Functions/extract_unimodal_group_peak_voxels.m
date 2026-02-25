@@ -26,29 +26,33 @@ for s = 1:length(subject_codes)
     % They should all contain the same .inside and .pos; using this instead of the Fieldtrip default handles exceptions, e.g.
     % points marked as 'outside' for all participants but not in the default
     if s == 1
-    load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield]), 'grid');
+        load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield]), 'grid');
     end
 
     % Load auditory if not an exception
-    if ~any(strcmp('aud', fieldnames(exceptions.conditions.uni))) || ~any(strcmp(subj_code, exceptions.conditions.uni.aud))
+    if ~is_exception(exceptions, subj_code, 'aud')
         % Auditory - power
         load(fullfile(paths_subj.derivative.eeg, [subj_code '_aud' filenames.uni.source_power]), 'power_source_norm');
         group_power_source_aud{s} = power_source_norm;
-    
+        
         % Auditory - itpc
         load(fullfile(paths_subj.derivative.eeg, [subj_code '_aud' filenames.uni.source_itpc]), 'itpc_source_norm');
         group_itpc_source_aud{s} = itpc_source_norm;
+    else
+        fprintf('Skipping %s aud (exception)\n', subj_code);
     end
 
-    %Load visual if not an exception
-    if ~any(strcmp('vis', fieldnames(exceptions.conditions.uni))) || ~any(strcmp(subj_code, exceptions.conditions.uni.vis))
+    % Load visual if not an exception
+    if ~is_exception(exceptions, subj_code, 'vis')
         % Visual - power
         load(fullfile(paths_subj.derivative.eeg, [subj_code '_vis' filenames.uni.source_power]), 'power_source_norm');
         group_power_source_vis{s} = power_source_norm;
-    
+        
         % Visual - itpc
         load(fullfile(paths_subj.derivative.eeg, [subj_code '_vis' filenames.uni.source_itpc]), 'itpc_source_norm');
         group_itpc_source_vis{s} = itpc_source_norm;
+    else
+        fprintf('Skipping %s vis (exception)\n', subj_code);
     end
 end
 
@@ -75,11 +79,11 @@ saveas(gcf, fullfile(paths.outputs.uni, 'vis', 'uni-vis_power_group-mri.jpg'));
 
 % Plot: Group peak voxel, unimodal visual
 plot_peak_voxel(data_for_voxel_plot_power_vis, defaults);
-saveas(gcf, fullfile(paths.outputs.uni, 'vis', '\uni-vis_group-peak-voxel.jpg'));   
+saveas(gcf, fullfile(paths.outputs.uni, 'vis', 'uni-vis_group-peak-voxel.jpg'));   
 
 % Plot: Group peak activity on MRI, unimodal auditory
 plot_peak_voxel(data_for_mri_plot_power_aud, defaults);
-saveas(gcf, fullfile(paths.outputs.uni, 'aud', '\uni-aud_power_group-mri.jpg')); 
+saveas(gcf, fullfile(paths.outputs.uni, 'aud', 'uni-aud_power_group-mri.jpg')); 
 
 % Plot: Group peak voxel, auditory left hemisphere
 data_for_voxel_plot_power_aud_left = data_for_voxel_plot_power_aud;
@@ -87,7 +91,7 @@ data_for_voxel_plot_power_aud_left.powspctrm                    = nan(size(grid.
 data_for_voxel_plot_power_aud_left.powspctrm(data_for_voxel_plot_power_aud.inside & data_for_voxel_plot_power_aud.pos(:,1)<=0) = ...
     GA_source_power_aud.powspctrm(grid.pos(grid.inside)<=0);
 plot_peak_voxel(data_for_voxel_plot_power_aud_left, defaults);
-saveas(gcf, fullfile(paths.outputs.uni, 'aud',  '\uni-aud-left_group-peak-voxel.jpg'));
+saveas(gcf, fullfile(paths.outputs.uni, 'aud',  'uni-aud-left_group-peak-voxel.jpg'));
 
 % Plot: Group peak voxel, auditory right hemisphere
 data_for_voxel_plot_power_aud_right = data_for_voxel_plot_power_aud;
@@ -95,7 +99,7 @@ data_for_voxel_plot_power_aud_right.powspctrm                    = nan(size(grid
 data_for_voxel_plot_power_aud_right.powspctrm(data_for_voxel_plot_power_aud.inside & data_for_voxel_plot_power_aud.pos(:,1)>=0) = ...
     GA_source_power_aud.powspctrm(grid.pos(grid.inside)>=0);
 plot_peak_voxel(data_for_voxel_plot_power_aud_right, defaults);
-saveas(gcf, fullfile(paths.outputs.uni, 'aud', '\uni-aud-right_group-peak-voxel.jpg'));
+saveas(gcf, fullfile(paths.outputs.uni, 'aud', 'uni-aud-right_group-peak-voxel.jpg'));
 
 
 %% Save group-average lead voxels as csv
@@ -128,15 +132,15 @@ GA_source_itpc_aud = ft_freqgrandaverage(cfg,group_itpc_source_aud{:});
 
 % Plot: Group peak activity on MRI, unimodal visual
 plot_peak_voxel(data_for_mri_plot_itpc_vis, defaults);
-saveas(gcf, fullfile(paths.outputs.uni, 'vis', '\uni-vis_itpc_group-mri.jpg')); 
+saveas(gcf, fullfile(paths.outputs.uni, 'vis', 'uni-vis_itpc_group-mri.jpg')); 
 
 % Plot: Group peak voxel, unimodal visual
 plot_peak_voxel(data_for_voxel_plot_itpc_vis, defaults);
-saveas(gcf, fullfile(paths.outputs.uni, 'vis', '\uni-vis_group-peak-voxel-itpc.jpg'));  
+saveas(gcf, fullfile(paths.outputs.uni, 'vis', 'uni-vis_group-peak-voxel-itpc.jpg'));  
 
 % Plot: Group peak activity on MRI, unimodal auditory
 plot_peak_voxel(data_for_mri_plot_itpc_aud, defaults);
-saveas(gcf, fullfile(paths.outputs.uni, 'aud', '\uni-aud_itpc_group-mri.jpg')); 
+saveas(gcf, fullfile(paths.outputs.uni, 'aud', 'uni-aud_itpc_group-mri.jpg')); 
 
 % Plot: Group peak voxel, auditory left hemisphere
 data_for_voxel_plot_itpc_aud_left = data_for_voxel_plot_itpc_aud;
@@ -144,7 +148,7 @@ data_for_voxel_plot_itpc_aud_left.itpc                    = nan(size(grid.pos,1)
 data_for_voxel_plot_itpc_aud_left.itpc(data_for_voxel_plot_itpc_aud.inside & data_for_voxel_plot_itpc_aud.pos(:,1)<=0) = ...
     GA_source_itpc_aud.itpc(grid.pos(grid.inside)<=0);
 plot_peak_voxel(data_for_voxel_plot_itpc_aud_left, defaults);
-saveas(gcf, fullfile(paths.outputs.uni, 'aud',  '\uni-aud-left_group-peak-voxel-itpc.jpg'));
+saveas(gcf, fullfile(paths.outputs.uni, 'aud',  'uni-aud-left_group-peak-voxel-itpc.jpg'));
 
 % Plot: Group peak voxel, auditory right hemisphere
 data_for_voxel_plot_itpc_aud_right = data_for_voxel_plot_itpc_aud;
@@ -152,6 +156,6 @@ data_for_voxel_plot_itpc_aud_right.itpc                    = nan(size(grid.pos,1
 data_for_voxel_plot_itpc_aud_right.itpc(data_for_voxel_plot_itpc_aud.inside & data_for_voxel_plot_itpc_aud.pos(:,1)>=0) = ...
     GA_source_itpc_aud.itpc(grid.pos(grid.inside)>=0);
 plot_peak_voxel(data_for_voxel_plot_itpc_aud_right, defaults);
-saveas(gcf, fullfile(paths.outputs.uni, 'aud', '\uni-aud-right_group-peak-voxel-itpc.jpg'));
+saveas(gcf, fullfile(paths.outputs.uni, 'aud', 'uni-aud-right_group-peak-voxel-itpc.jpg'));
 
 end
