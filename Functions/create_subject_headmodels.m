@@ -1,4 +1,4 @@
-function create_subject_headmodels(paths, filenames, defaults, exceptions, subjects_to_process)
+function create_subject_headmodels(paths, filenames, defaults, exceptions, trialcodes, subjects_to_process)
 % CREATE_SUBJECT_HEADMODELS - Compute subject-specific leadfields
 % This uses Fieldtrip's default MRI and BEM structures, in the absence of subject-specific MRI scans.
 % It requires one file per subject containing digitized electrode positions (e.g., Polhemus Fastrack).
@@ -11,6 +11,7 @@ function create_subject_headmodels(paths, filenames, defaults, exceptions, subje
 %   filenames (struct): Study-specific filenames, including .digitize, .uni.preproc, .leadfield, .elec_aligned
 %   defaults (struct): Default project parameters including .vol, .lay, .grid, .vox
 %   exceptions (struct): Study-specific exceptions, including .digitize 
+%   trialcodes (struct): Study-specific numeric codes for the unimodal trial conditions, with one fieldname .uni.(cond) per condition
 %   subjects_to_process (array of str): One string per subject code, for all study subjects (subject_codes) or a subset of subjects to analyse
 %
 % Outputs (saved to disk):
@@ -172,6 +173,11 @@ for s = 1:length(subjects_to_process)
     %% Quick P1 ERP source localization check after electrode alignment
     % TODO (@Danying): Could you check if this part is correct and a valid sanity-check for the headmodels?
     % We tried with LCMV but something was off
+    if ~isstruct(filenames.uni.preproc)
+        cfg = [];
+        cfg.trials = find(cell2mat(cellfun(@(x) isequal(x.condition, trialcodes.uni.vis), preproc_data.trialinfo, 'UniformOutput', false))); % select visual
+        preproc_data = ft_selectdata(cfg, preproc_data);
+    end
     qc_headmodel_p1(paths, subj_code, preproc_data, defaults, elec_ft, grid, grid_sourcemodel, vol_cm);
     
     catch ME
