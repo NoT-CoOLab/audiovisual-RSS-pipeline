@@ -41,6 +41,8 @@ end
 
 % To catch any errors
 subjects_failed = [];
+fail_report = struct('subj', {}, 'cond', {}, 'identifier', {}, 'message', {}, 'file', {}, 'line', {}, 'name', {});
+cond = "";  
 
 for s = 1:length(subjects_to_process)
 
@@ -324,14 +326,40 @@ for s = 1:length(subjects_to_process)
     catch ME
         subjects_failed = [subjects_failed string(subj_code)];
         fprintf('\n❌ %s failed: %s\n', subj_code, ME.message);
+
+        % best available location info
+        file = ""; line = NaN; name = "";
+        if ~isempty(ME.stack)
+            file = string(ME.stack(1).file);
+            line = ME.stack(1).line;
+            name = string(ME.stack(1).name);
+        end
+
+        % store full report row
+        fail_report(end+1) = struct( ...
+            'subj',       string(subj_code), ...
+            'cond',       string(cond), ...
+            'identifier', string(ME.identifier), ...
+            'message',    string(ME.message), ...
+            'file',       file, ...
+            'line',       line, ...
+            'name',       name );
     end
 
 end
 
 if ~isempty(subjects_failed)
     fprintf('\n⚠ WARNING: The code failed for the following subjects:\n')
-    for s = subjects_failed
-        fprintf('\nSubj %s\n', s);
+    for k = 1:numel(fail_report)
+        r = fail_report(k);
+        fprintf('\n %s | cond=%s\n', r.subj, r.cond);
+        if strlength(r.identifier) > 0
+            fprintf('  error id: %s\n', r.identifier);
+        end
+        fprintf('  msg: %s\n', r.message);
+        if strlength(r.file) > 0
+            fprintf('  at: line %d in %s\n', r.line, r.name);
+        end
     end
 else
     fprintf('\n✅ All selected subjects processed successfully\n')
