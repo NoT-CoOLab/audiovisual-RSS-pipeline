@@ -172,6 +172,31 @@ for s = 1:length(subjects_to_process)
 %     save(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield]), 'grid')
 % 
 %     fprintf('\n✅ %s processed successfully.\n', subj_code)
+
+
+    %% Test: compute leadfield in mm
+
+    % Convert to cm to match gridpoints
+    vol_mm = defaults.vol.vol;
+    elec_ft_mm = ft_convert_units(elec_ft,'mm'); 
+
+    % Define the gridpoints
+    cfg              = [];
+    cfg.grid.xgrid   = defaults.grid.grid.xgrid *10; 
+    cfg.grid.ygrid   = defaults.grid.grid.ygrid *10; 
+    cfg.grid.zgrid   = defaults.grid.grid.zgrid *10;
+    cfg.headmodel    = vol_mm;
+    cfg.elec         = elec_ft_mm;
+    grid_sourcemodel_mm = ft_prepare_sourcemodel(cfg);
+
+    % Prepare the leadfield
+    cfg              = [];
+    cfg.grid         = grid_sourcemodel_mm; 
+    cfg.vol          = vol_mm;
+    cfg.elec         = elec_ft_mm;
+    cfg.channel      = preproc_data.label;  % explicit, to lock ordering
+    grid_mm          = ft_prepare_leadfield(cfg, preproc_data); 
+
     
     %% Quick P1 ERP source localization check after electrode alignment
     % TODO (@Danying): Could you check if this part is correct and a valid sanity-check for the headmodels?

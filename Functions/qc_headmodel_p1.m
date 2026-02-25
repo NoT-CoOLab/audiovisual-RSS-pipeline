@@ -26,6 +26,7 @@
     t = tl_roi.time;
     y = mean(tl_roi.avg, 1);   % average across ROI channels
     
+    % Plot: Sensor-lvl avg of A-channels' time series (more posterior; too many channels?)
     fig = figure;
     plot(t, y, 'LineWidth', 1.5);
     xline(0, '--');
@@ -41,6 +42,7 @@
     saveas(fig, fullfile(paths.outputs.headmodel, [subj_code '_ERP_Achans.png']));
     close(fig);
     
+    % Plot: topography of avg time series (all sensors), in P1 window
     cfg = [];
     cfg.xlim = p1_win;
     cfg.layout = defaults.lay;
@@ -72,6 +74,7 @@
     tl_cov             = ft_timelockanalysis(cfg, dat);
 
     % LCMV beamformer
+    % NOTE: here, using cm!
     cfg = [];
     cfg.method              = 'lcmv';
     cfg.grid                = leadfield; % leadfield created from create_subject_headmodels
@@ -110,18 +113,18 @@
     cfg.baselinewindow = bsl_win;
     source = ft_preprocessing(cfg, source);
     
-%     % check source ERP
-%     cfg = [];
-%     cfg.keeptrials = 'no';
-%     sourcetl = ft_timelockanalysis(cfg, source);
-% 
-%     fig = figure;
-%     plot(sourcetl.time, mean(sourcetl.avg, 1), 'LineWidth', 1.5); % mean across sources
-%     xline(0,'--');
-%     xlabel('Time (s)'); ylabel('Amplitude');
-%     title(sprintf('%s Source ERP (LCMV virtual channels)', subj_code));
-%     saveas(fig, fullfile(paths.outputs.headmodel, [subj_code '_LCMV_sourceERP.png']));
-%     close(fig);
+    % check source ERP
+    cfg = [];
+    cfg.keeptrials = 'no';
+    sourcetl = ft_timelockanalysis(cfg, source);
+
+    fig = figure;
+    plot(sourcetl.time, mean(sourcetl.avg, 1), 'LineWidth', 1.5); % mean across sources
+    xline(0,'--');
+    xlabel('Time (s)'); ylabel('Amplitude');
+    title(sprintf('%s Source ERP (LCMV virtual channels)', subj_code));
+    saveas(fig, fullfile(paths.outputs.headmodel, [subj_code '_LCMV_sourceERP.png']));
+    close(fig);
 
     % Quick P1 vs baseline t-stat map at source level
     % Build a simple P1 contrast map: mean amplitude in P1 window vs mean in baseline window,
