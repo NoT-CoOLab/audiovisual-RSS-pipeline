@@ -33,6 +33,7 @@
     xlabel('Time (s)');
     ylabel('Amplitude');
     yl = ylim;
+    xlim([-0.5 0.5]);
     text(mean(p1_win), yl(2), sprintf('P1: %.0f–%.0f ms', p1_win(1)*1000, p1_win(2)*1000), ...
         'VerticalAlignment','top','HorizontalAlignment','center');
     
@@ -109,18 +110,18 @@
     cfg.baselinewindow = bsl_win;
     source = ft_preprocessing(cfg, source);
     
-    % check source ERP
-    cfg = [];
-    cfg.keeptrials = 'no';
-    sourcetl = ft_timelockanalysis(cfg, source);
-
-    fig = figure;
-    plot(sourcetl.time, mean(sourcetl.avg, 1), 'LineWidth', 1.5); % mean across sources
-    xline(0,'--');
-    xlabel('Time (s)'); ylabel('Amplitude');
-    title(sprintf('%s Source ERP (LCMV virtual channels)', subj_code));
-    saveas(fig, fullfile(paths.outputs.headmodel, [subj_code '_LCMV_sourceERP.png']));
-    close(fig);
+%     % check source ERP
+%     cfg = [];
+%     cfg.keeptrials = 'no';
+%     sourcetl = ft_timelockanalysis(cfg, source);
+% 
+%     fig = figure;
+%     plot(sourcetl.time, mean(sourcetl.avg, 1), 'LineWidth', 1.5); % mean across sources
+%     xline(0,'--');
+%     xlabel('Time (s)'); ylabel('Amplitude');
+%     title(sprintf('%s Source ERP (LCMV virtual channels)', subj_code));
+%     saveas(fig, fullfile(paths.outputs.headmodel, [subj_code '_LCMV_sourceERP.png']));
+%     close(fig);
 
     % Quick P1 vs baseline t-stat map at source level
     % Build a simple P1 contrast map: mean amplitude in P1 window vs mean in baseline window,
@@ -201,15 +202,14 @@
     dip = ft_dipolefitting(cfg, tl_p1);
 
     % plot dipole + electrodes + head surface
+    fig = figure; hold on;
     try
-        fig = figure;
         ft_plot_vol(vol_cm, 'facecolor', 'none'); hold on;
         ft_plot_sens(elec_ft, 'style', 'k.');
         ft_plot_dipole(dip.dip.pos, dip.dip.mom, 'color', 'r');
         view([0 0 1]); camlight;
         title(sprintf('%s P1 dipole fit', subj_code));
     catch
-        fig = figure; hold on;
         ft_plot_mesh(vol_cm.bnd(1), 'facecolor', 'none');
         ft_plot_sens(elec_ft, 'style', 'k.');
         ft_plot_dipole(dip.dip.pos, dip.dip.mom, 'color', 'r');

@@ -26,6 +26,7 @@ head.nas  = ft_warp_apply(vox.trans, vox.nas, 'homogenous'); % Nasion warped ont
 head.lpa  = ft_warp_apply(vox.trans, vox.lpa, 'homogenous'); % LPA warped onto BEM
 head.rpa  = ft_warp_apply(vox.trans, vox.rpa, 'homogenous'); % RPA warped onto BEM
 bem_fid.elecpos = [head.nas; head.lpa; head.rpa];
+
 bem_fid.label   = {'Nasion', 'LPA', 'RPA'};
 bem_fid.unit    = 'mm';
 
@@ -54,66 +55,69 @@ for s = 1:length(subjects_to_process)
     elec_out = fullfile(paths_subj.derivative.eeg, [subj_code filenames.elec_aligned '.mat']);
     lf_out   = fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield '.mat']);
 
-    if exist(elec_out, 'file') && exist(lf_out, 'file')
-        fprintf('\n⏭ %s already processed (found elec + leadfield). Skipping.\n', subj_code);
-        continue
-    end
+    load(elec_out);
+    load(lf_out);
 
-    % Load the file containing individually digitized electrode positions
-    filename_subj_digitize = fullfile(paths_subj.raw.eeg, [subj_code, filenames.digitize]); 
-    elec_cm = ft_read_sens(filename_subj_digitize); % this subject's digitized electrode structure, in cm
-    elec_mm = ft_convert_units(elec_cm, 'mm'); % Match elec units to vol units
+%     if exist(elec_out, 'file') && exist(lf_out, 'file')
+%         fprintf('\n⏭ %s already processed (found elec + leadfield). Skipping.\n', subj_code);
+%         continue
+%     end
 
-    % Ensure elec labels match layout labels (Note: this assumes a Biosemi 128-ch layout)
-    elec_mm.label(1:128,1) = defaults.lay.label(1:128);
-    elec_mm.label{129} = 'Nasion'; % compatibility
-
-    % Exception: remove wrongly digitized electrodes from the elec structure, if any
-    elec_mm = handle_exception_digitize(exceptions, subj_code, elec_mm);
-
-
-    %% Align electrode structure to the BEM
-
-    cfg             = [];
-    cfg.method      = 'fiducial'; %'template';
-    cfg.target      = bem_fid; % defined above, same for all subjects
-    cfg.elec        = elec_mm;
-    cfg.fiducial    = {'Nasion', 'LPA', 'RPA'}; 
-    elec_aligned_fiducials = ft_electroderealign(cfg);
-
-    % Plot the aligned MRI fiducials and the digitized electrodes
-    figure;
-    ft_plot_mesh(bem_fid.elecpos,'vertexcolor','green', 'vertexmarker','o'); % plot fiducials in green
-    ft_plot_mesh(elec_aligned_fiducials.chanpos,'vertexcolor','red','vertexmarker','o') % plot the re-aligned electrodes in red
-    ft_plot_mesh(defaults.vol.vol.bnd(1), 'facecolor',[0.2 0.2 0.2], 'facealpha', 0.3, 'edgecolor', [1 1 1], 'edgealpha', 0.05); % add the mesh in grey
-
-
-    %% Interactively align the electrodes to the BEM
-
-    cfg           = [];
-    cfg.method    = 'interactive';
-    cfg.elec      = elec_aligned_fiducials;
-    cfg.headshape = defaults.vol.vol.bnd(1);
-    elec_aligned_manual	= ft_electroderealign(cfg);
-
-
-    %% Project the electrodes to the head surface
-
-    cfg = [];
-    cfg.method           = 'project';
-    cfg.elec             = elec_aligned_manual;
-    cfg.headshape        = defaults.vol.vol.bnd(1);
-    cfg.tolerance        = 5;              % mm search radius
-    cfg.projectpreferred = 'surface';
-    elec_aligned_snapped = ft_electroderealign(cfg);
-
-    % Plot the re-aligned electrodes
-    figure;
-    ft_plot_mesh(elec_aligned_snapped.chanpos,'vertexcolor','red','vertexmarker','o') % plot aligned electrodes in red
-    ft_plot_mesh(defaults.vol.vol.bnd(1), 'facecolor',[0.2 0.2 0.2], 'facealpha', 0.3, 'edgecolor', [1 1 1], 'edgealpha', 0.05);
-    saveas(gcf, fullfile(paths.outputs.headmodel, [subj_code '_elec-aligned.fig'])); % save as matlab figure for interactive rotation
-
-    elec_ft = elec_aligned_snapped; % the 'final' electrode structure (fully aligned)
+%     % Load the file containing individually digitized electrode positions
+%     filename_subj_digitize = fullfile(paths_subj.raw.eeg, [subj_code, filenames.digitize]); 
+%     elec_cm = ft_read_sens(filename_subj_digitize); % this subject's digitized electrode structure, in cm
+%     elec_mm = ft_convert_units(elec_cm, 'mm'); % Match elec units to vol units
+% 
+%     % Ensure elec labels match layout labels (Note: this assumes a Biosemi 128-ch layout)
+%     elec_mm.label(1:128,1) = defaults.lay.label(1:128);
+%     elec_mm.label{129} = 'Nasion'; % compatibility
+% 
+%     % Exception: remove wrongly digitized electrodes from the elec structure, if any
+%     elec_mm = handle_exception_digitize(exceptions, subj_code, elec_mm);
+% 
+% 
+%     %% Align electrode structure to the BEM
+% 
+%     cfg             = [];
+%     cfg.method      = 'fiducial'; %'template';
+%     cfg.target      = bem_fid; % defined above, same for all subjects
+%     cfg.elec        = elec_mm;
+%     cfg.fiducial    = {'Nasion', 'LPA', 'RPA'}; 
+%     elec_aligned_fiducials = ft_electroderealign(cfg);
+% 
+%     % Plot the aligned MRI fiducials and the digitized electrodes
+%     figure;
+%     ft_plot_mesh(bem_fid.elecpos,'vertexcolor','green', 'vertexmarker','o'); % plot fiducials in green
+%     ft_plot_mesh(elec_aligned_fiducials.chanpos,'vertexcolor','red','vertexmarker','o') % plot the re-aligned electrodes in red
+%     ft_plot_mesh(defaults.vol.vol.bnd(1), 'facecolor',[0.2 0.2 0.2], 'facealpha', 0.3, 'edgecolor', [1 1 1], 'edgealpha', 0.05); % add the mesh in grey
+% 
+% 
+%     %% Interactively align the electrodes to the BEM
+% 
+%     cfg           = [];
+%     cfg.method    = 'interactive';
+%     cfg.elec      = elec_aligned_fiducials;
+%     cfg.headshape = defaults.vol.vol.bnd(1);
+%     elec_aligned_manual	= ft_electroderealign(cfg);
+% 
+% 
+%     %% Project the electrodes to the head surface
+% 
+%     cfg = [];
+%     cfg.method           = 'project';
+%     cfg.elec             = elec_aligned_manual;
+%     cfg.headshape        = defaults.vol.vol.bnd(1);
+%     cfg.tolerance        = 5;              % mm search radius
+%     cfg.projectpreferred = 'surface';
+%     elec_aligned_snapped = ft_electroderealign(cfg);
+% 
+%     % Plot the re-aligned electrodes
+%     figure;
+%     ft_plot_mesh(elec_aligned_snapped.chanpos,'vertexcolor','red','vertexmarker','o') % plot aligned electrodes in red
+%     ft_plot_mesh(defaults.vol.vol.bnd(1), 'facecolor',[0.2 0.2 0.2], 'facealpha', 0.3, 'edgecolor', [1 1 1], 'edgealpha', 0.05);
+%     saveas(gcf, fullfile(paths.outputs.headmodel, [subj_code '_elec-aligned.fig'])); % save as matlab figure for interactive rotation
+% 
+%     elec_ft = elec_aligned_snapped; % the 'final' electrode structure (fully aligned)
 
 
     %% Prepare the subject-specific grid used for source reconstruction
@@ -154,26 +158,32 @@ for s = 1:length(subjects_to_process)
     end
 
 
-    %% Prepare the leadfield
-    cfg              = [];
-    cfg.grid         = grid_sourcemodel; 
-    cfg.vol          = vol_cm;
-    cfg.elec         = elec_ft;
-    cfg.channel      = preproc_data.label;  % explicit, to lock ordering
-    grid             = ft_prepare_leadfield(cfg, preproc_data); 
-
-
-    %% Save subject-specific variables
-    save(fullfile(paths_subj.derivative.eeg, [subj_code filenames.elec_aligned]), 'elec_ft') 
-    save(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield]), 'grid')
-
-    fprintf('\n✅ %s processed successfully.\n', subj_code)
+%     %% Prepare the leadfield
+%     cfg              = [];
+%     cfg.grid         = grid_sourcemodel; 
+%     cfg.vol          = vol_cm;
+%     cfg.elec         = elec_ft;
+%     cfg.channel      = preproc_data.label;  % explicit, to lock ordering
+%     grid             = ft_prepare_leadfield(cfg, preproc_data); 
+% 
+% 
+%     %% Save subject-specific variables
+%     save(fullfile(paths_subj.derivative.eeg, [subj_code filenames.elec_aligned]), 'elec_ft') 
+%     save(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield]), 'grid')
+% 
+%     fprintf('\n✅ %s processed successfully.\n', subj_code)
     
     %% Quick P1 ERP source localization check after electrode alignment
     % TODO (@Danying): Could you check if this part is correct and a valid sanity-check for the headmodels?
     % We tried with LCMV but something was off
+    if ~isstruct(filenames.uni.preproc)
+        cfg = [];
+        cfg.trials = find(cell2mat(cellfun(@(x) isequal(x.condition, 2), preproc_data.trialinfo, 'UniformOutput', false))); % select visual
+        preproc_data = ft_selectdata(cfg, preproc_data);
+    end
     qc_headmodel_p1(paths, subj_code, preproc_data, defaults, elec_ft, grid, grid_sourcemodel, vol_cm);
     
+
     catch ME
         subjects_failed = [subjects_failed string(subj_code)];
         fprintf('\n❌ %s failed: %s\n', subj_code, ME.message);
