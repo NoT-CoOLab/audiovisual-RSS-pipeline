@@ -70,7 +70,21 @@ for s = 1:length(subjects_to_process)
     elec_mm.label{129} = 'Nasion'; % compatibility
 
     % Exception: remove wrongly digitized electrodes from the elec structure, if any
-    elec_mm = handle_exception_digitize(exceptions, subj_code, elec_mm);
+    [elec_mm, electrodes_to_remove] = handle_exception_digitize(exceptions, subj_code, elec_mm);
+
+    % Load unimodal preprocessed data
+    if isstruct(filenames.uni.preproc)
+        load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.uni.preproc.vis]), 'preproc_data'); % Handle case where separate unimodal files exist (e.g., aud and vis)
+    else
+        load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.uni.preproc]), 'preproc_data');
+    end
+
+    % Exception: remove wrongly digitized electrodes from the preproc_data structure as well
+    if ~isempty(electrodes_to_remove)
+        cfg = []; 
+        cfg.channel = setdiff(preproc_data.label, electrodes_to_remove);
+        preproc_data = ft_selectdata(cfg, preproc_data);
+    end
 
 
     %% Align electrode structure to the BEM
@@ -138,21 +152,6 @@ for s = 1:length(subjects_to_process)
     % ft_plot_mesh(vol_cm.bnd(1), 'facecolor',[0.2 0.2 0.2], 'facealpha', 0.3, 'edgecolor', [1 1 1], 'edgealpha', 0.05);
     % ft_plot_mesh(vol_cm.bnd(2),'edgecolor','none','facealpha',0.4);
     % ft_plot_mesh(vol_cm.bnd(3),'edgecolor','none','facecolor',[0.4 0.6 0.4],'facealpha',0.6);
-
-
-    %% Load unimodal preprocessed data
-    if isstruct(filenames.uni.preproc)
-        load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.uni.preproc.vis]), 'preproc_data'); % Handle case where separate unimodal files exist (e.g., aud and vis)
-    else
-        load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.uni.preproc]), 'preproc_data');
-    end
-
-    % Exception: remove wrongly digitized electrodes from the preproc_data structure as well
-    if ~isempty(exceptions.digitize) && any(strcmp(subj_code, exceptions.digitize(:,1)))
-        cfg = []; 
-        cfg.channel = setdiff(preproc_data.label, electrodes_to_remove);
-        preproc_data = ft_selectdata(cfg, preproc_data);
-    end
 
 
     %% Prepare the leadfield

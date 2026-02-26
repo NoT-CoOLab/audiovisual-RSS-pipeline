@@ -82,7 +82,7 @@ for s = 1:length(subjects_to_process)
             end
 
             % Exception: remove wrongly digitized electrodes from the data structure, if any
-            preproc_data = handle_exception_digitize(exceptions, subj_code, preproc_data);
+            [preproc_data, ~] = handle_exception_digitize(exceptions, subj_code, preproc_data);
 
             % Select data for the specified condition
             trial_code = trialcodes.uni.(cond);

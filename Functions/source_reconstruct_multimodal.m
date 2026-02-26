@@ -52,7 +52,7 @@ for s = 1:length(subjects_to_process)
         preproc_data = preproc_data.(fieldname_data{1}); % handle potentially different names of the stored variable
 
         % Exception: remove wrongly digitized electrodes from the data structure, if any
-        preproc_data = handle_exception_digitize(exceptions, subj_code, preproc_data);
+        [preproc_data, ~] = handle_exception_digitize(exceptions, subj_code, preproc_data);
 
         % Get (remaining) nr of channels
         nr_channels = numel(preproc_data.label);
