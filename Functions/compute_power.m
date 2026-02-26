@@ -13,23 +13,20 @@ function power = compute_power(data, defaults, avg_trials, avg_time_freq)
 
 %% Compute evoked power for the broader frequency and time range
 
+cfg = [];
+
 % If the evoked power should be computed for the ERP, timelock the data first
 if avg_trials==true
-    cfg = [];
-    cfg.latency = defaults.trial_buffered;
-    data = ft_timelockanalysis(cfg, data);
+    data = ft_timelockanalysis([], data);
+else
+    cfg.keeptrials = 'yes';
 end
 
 % Define times and frequencies of interest
-cfg = [];
 cfg.output = 'pow';
 cfg.toi = defaults.toi_steps_pow_itpc;
 cfg.foi = defaults.foi_steps_pow_itpc;
 cfg.pad = 'maxperlen';  % default
-
-if avg_trials==false
-    cfg.keeptrials = 'yes';
-end
 
 if defaults.foi < 8.0 % for theta: morlet wavelets
     cfg.method = 'wavelet';

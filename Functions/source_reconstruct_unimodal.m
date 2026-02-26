@@ -93,10 +93,10 @@ for s = 1:length(subjects_to_process)
                 fprintf('No trial code specified - using all %d trials\n', length(preproc_data.trial));
             elseif isnumeric(preproc_data.trialinfo)
                 % If array: use column indexing
-                cfg.trials = preproc_data.trialinfo(:,1) == trialcodes.uni.(cond);
+                cfg.trials = preproc_data.trialinfo(:,1) == trial_code;
                 fprintf('Selected %d out of %d trials\n', sum(cfg.trials), length(cfg.trials));
             else
-                cfg.trials = find(cell2mat(cellfun(@(x) isequal(x.condition, trialcodes.uni.(cond)), preproc_data.trialinfo, 'UniformOutput', false)));
+                cfg.trials = find(cell2mat(cellfun(@(x) isequal(x.condition, trial_code), preproc_data.trialinfo, 'UniformOutput', false)));
                 fprintf('Selected %d out of %d trials\n', length(cfg.trials), length(preproc_data.trialinfo));
             end
             preproc_data_cond = ft_selectdata(cfg, preproc_data);
@@ -121,12 +121,13 @@ for s = 1:length(subjects_to_process)
 
                     fprintf('Loaded cached SCD aud files\n');
                 else
-                    % Compute
-                    % Laplacian transformation of the sensor-level EEG data
+                    % Compute Laplacian transformation of the sensor-level EEG data
                     cfg = [];
                     cfg.method = 'finite'; % was finite before, but Murzin uses splline
-                    cfg.elec = elec_ft;
+                    cfg.elec = elec_ft; % in cm
                     scd = ft_scalpcurrentdensity(cfg, preproc_data_cond);
+                    % TODO: "Warning: trying to correct the units, assuming uV and mm"
+                    % preproc_data is in V (not uV); elec_ft is in cm (not mm). Is this a problem?
 
                     % Make sure elec fields are consistent
                     scd.elec.elecpos = scd.elec.chanpos; % DO NOT trim scdsound.elec.tra and DO NOT rescale it.
@@ -145,6 +146,9 @@ for s = 1:length(subjects_to_process)
 
                     % Get raw power and baseline-normalize it
                     power_raw = compute_power(preproc_data_cond, defaults, true, false);
+                    % TODO: "Warning: sampleinfo in the configuration is inconsistent with the actual data"
+                    % "Warning: reconstructing sampleinfo by assuming that the trials are consecutive segments of a continuous recording"
+                    % Is this an issue?
                     power_raw_norm = normalize_output([], power_raw, defaults, 'baseline');
 
                     % Get SCD-transformed power and baseline-normalize it
@@ -218,6 +222,9 @@ for s = 1:length(subjects_to_process)
                 avg_time_freq = true; % average over time & freq, else the data has too many dimensions
             end
             power_source = compute_power(source_trials, defaults, true, avg_time_freq); 
+            % TODO: "Warning: the data does not contain sampleinfo" (although it does?)
+            % "Warning: reconstructing sampleinfo by assuming that the trials are consecutive segments of a continuous recording"
+            % Is this an issue?
 
             % Normalize by the method chosen
             power_source_norm = normalize_output(source_trials, power_source, defaults, defaults.normalize);
