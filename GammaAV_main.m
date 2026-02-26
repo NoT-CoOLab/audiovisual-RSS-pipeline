@@ -131,7 +131,7 @@ exceptions.conditions.uni.aud = {};
 %% Run the source reconstruction pipeline
 
 % Create a headmodel for each subject (interactive user input required)
-create_subject_headmodels(paths, filenames, defaults, exceptions, subject_codes);
+create_subject_headmodels(paths, filenames, defaults, exceptions, trialcodes, subject_codes);
 
 % Source-reconstruct unimodal data (passive - can run in the background)
 source_reconstruct_unimodal(paths, filenames, defaults, exceptions, trialcodes, subject_codes, []);

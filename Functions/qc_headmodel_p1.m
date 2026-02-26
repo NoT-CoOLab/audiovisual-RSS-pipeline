@@ -9,9 +9,9 @@
     %   4) Do an LCMV beamformer source reconstruction in that window and
     %   save a plot (script adapted from Sebastian Michelmann)
     
-    p1_win = [0.09 0.11]; % define a window for p1
-    control_win  =  [-0.11 -0.09]; % control time slice for P1-vs-pre comparison
-    bsl_win = [-0.1 -0.05]; % baseline window
+    p1_win = [0.05 0.13]; % define a window for p1
+    control_win = [-0.13 -0.05]; % control time slice for P1-vs-pre comparison
+    bsl_win = [-1 0]; % baseline window
 
     cfg = [];
     cfg.keeptrials = 'no';

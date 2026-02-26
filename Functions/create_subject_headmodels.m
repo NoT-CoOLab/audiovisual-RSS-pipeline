@@ -1,4 +1,4 @@
-function create_subject_headmodels(paths, filenames, defaults, exceptions, subjects_to_process)
+function create_subject_headmodels(paths, filenames, defaults, exceptions, trialcodes, subjects_to_process)
 % CREATE_SUBJECT_HEADMODELS - Compute subject-specific leadfields
 % This uses Fieldtrip's default MRI and BEM structures, in the absence of subject-specific MRI scans.
 % It requires one file per subject containing digitized electrode positions (e.g., Polhemus Fastrack).
@@ -55,8 +55,8 @@ for s = 1:length(subjects_to_process)
     elec_out = fullfile(paths_subj.derivative.eeg, [subj_code filenames.elec_aligned '.mat']);
     lf_out   = fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield '.mat']);
 
-    load(elec_out);
-    load(lf_out);
+    load(elec_out, 'elec_ft');
+    load(lf_out, 'grid');
 
 %     if exist(elec_out, 'file') && exist(lf_out, 'file')
 %         fprintf('\n⏭ %s already processed (found elec + leadfield). Skipping.\n', subj_code);
@@ -174,28 +174,29 @@ for s = 1:length(subjects_to_process)
 %     fprintf('\n✅ %s processed successfully.\n', subj_code)
 
 
-    %% Test: compute leadfield in mm
-
-    % Convert to cm to match gridpoints
-    vol_mm = defaults.vol.vol;
-    elec_ft_mm = ft_convert_units(elec_ft,'mm'); 
-
-    % Define the gridpoints
-    cfg              = [];
-    cfg.grid.xgrid   = defaults.grid.grid.xgrid *10; 
-    cfg.grid.ygrid   = defaults.grid.grid.ygrid *10; 
-    cfg.grid.zgrid   = defaults.grid.grid.zgrid *10;
-    cfg.headmodel    = vol_mm;
-    cfg.elec         = elec_ft_mm;
-    grid_sourcemodel_mm = ft_prepare_sourcemodel(cfg);
-
-    % Prepare the leadfield
-    cfg              = [];
-    cfg.grid         = grid_sourcemodel_mm; 
-    cfg.vol          = vol_mm;
-    cfg.elec         = elec_ft_mm;
-    cfg.channel      = preproc_data.label;  % explicit, to lock ordering
-    grid_mm          = ft_prepare_leadfield(cfg, preproc_data); 
+%     %% Test: compute leadfield in mm
+% 
+%     % Convert to cm to match gridpoints
+%     vol_mm = defaults.vol.vol;
+%     elec_ft_mm = ft_convert_units(elec_ft,'mm'); 
+% 
+%     % Define the gridpoints
+%     cfg              = [];
+%     cfg.grid.xgrid   = defaults.grid.grid.xgrid *10; 
+%     cfg.grid.ygrid   = defaults.grid.grid.ygrid *10; 
+%     cfg.grid.zgrid   = defaults.grid.grid.zgrid *10;
+%     cfg.headmodel    = vol_mm;
+%     cfg.elec         = elec_ft_mm;
+%     grid_sourcemodel_mm = ft_prepare_sourcemodel(cfg);
+% 
+%     % Prepare the leadfield
+%     cfg              = [];
+%     cfg.grid         = grid_sourcemodel_mm; 
+%     cfg.vol          = vol_mm;
+%     cfg.elec         = elec_ft_mm;
+%     cfg.channel      = preproc_data.label;  % explicit, to lock ordering
+%     grid_mm          = ft_prepare_leadfield(cfg, preproc_data); 
+%     % NOTE: the leadfield values are 1 orders of magnitude smaller than in grid (cm)!
 
     
     %% Quick P1 ERP source localization check after electrode alignment
@@ -203,7 +204,7 @@ for s = 1:length(subjects_to_process)
     % We tried with LCMV but something was off
     if ~isstruct(filenames.uni.preproc)
         cfg = [];
-        cfg.trials = find(cell2mat(cellfun(@(x) isequal(x.condition, 2), preproc_data.trialinfo, 'UniformOutput', false))); % select visual
+        cfg.trials = find(cell2mat(cellfun(@(x) isequal(x.condition, trialcodes.uni.vis), preproc_data.trialinfo, 'UniformOutput', false))); % select visual
         preproc_data = ft_selectdata(cfg, preproc_data);
     end
     qc_headmodel_p1(paths, subj_code, preproc_data, defaults, elec_ft, grid, grid_sourcemodel, vol_cm);
