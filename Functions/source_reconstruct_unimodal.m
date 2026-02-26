@@ -211,8 +211,6 @@ for s = 1:length(subjects_to_process)
     
             % Estimate time series at source level using a beamformer
             % (Using default vol structure -> it's the same for all subjects, as it accompanies the default MRI)
-            % TODO (@Danying): in beamformer(), we convert the grid, elec, and vol to mm using ft_convert_units(), as in your original code. 
-            % This changes the grid.pos/elec.elecpos/vol.pos accordingly; however, the grid.leadfield values do not change. Is this correct?
             [source_trials, ~] = beamformer(data_for_lcmv, [], elec_for_lcmv, grid_for_lcmv, defaults.vol.vol, []);
 
             % Compute power at source level 

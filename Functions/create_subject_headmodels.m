@@ -134,6 +134,9 @@ for s = 1:length(subjects_to_process)
     %% Prepare the subject-specific grid used for source reconstruction
 
     % Convert to cm to match gridpoints
+    % TODO (@Danying): Why did you choose cm for this step? It would be nice to have it in mm, to be consistent with default
+    % variables, also because everything is converted into mm for the beamformer anyway. I (LH) checked, and creating the
+    % 'grid' (incl. leadfields) in mm did not change peak voxels. So it should be fine to change it, but please confirm, thanks
     vol_cm = ft_convert_units(defaults.vol.vol,'cm');
     elec_ft = ft_convert_units(elec_ft,'cm'); 
 
