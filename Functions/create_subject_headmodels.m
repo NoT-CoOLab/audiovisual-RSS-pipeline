@@ -38,7 +38,7 @@ subjects_failed = [];
 
 for s = 1:length(subjects_to_process)
 
-    try
+%     try
 
     %% Load data
 
@@ -51,17 +51,16 @@ for s = 1:length(subjects_to_process)
     % Checks if the derivative folder exists for this subject; if not, creates it
     [~] = setup_dir(paths_subj.derivative.eeg, false);
 
-    % Skip subject if already processed
+    % Load for subject if already processed
     elec_out = fullfile(paths_subj.derivative.eeg, [subj_code filenames.elec_aligned '.mat']);
     lf_out   = fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield '.mat']);
 
-    load(elec_out, 'elec_ft');
-    load(lf_out, 'grid');
-
-%     if exist(elec_out, 'file') && exist(lf_out, 'file')
+    if exist(elec_out, 'file') && exist(lf_out, 'file')
 %         fprintf('\n⏭ %s already processed (found elec + leadfield). Skipping.\n', subj_code);
 %         continue
-%     end
+        load(elec_out, 'elec_ft');
+%         load(lf_out, 'grid');
+    end
 
 %     % Load the file containing individually digitized electrode positions
 %     filename_subj_digitize = fullfile(paths_subj.raw.eeg, [subj_code, filenames.digitize]); 
@@ -73,7 +72,7 @@ for s = 1:length(subjects_to_process)
 %     elec_mm.label{129} = 'Nasion'; % compatibility
 % 
 %     % Exception: remove wrongly digitized electrodes from the elec structure, if any
-%     elec_mm = handle_exception_digitize(exceptions, subj_code, elec_mm);
+%     [elec_mm, electrodes_to_remove] = handle_exception_digitize(exceptions, subj_code, elec_mm);
 % 
 % 
 %     %% Align electrode structure to the BEM
@@ -122,18 +121,18 @@ for s = 1:length(subjects_to_process)
 
     %% Prepare the subject-specific grid used for source reconstruction
 
-    % Convert to cm to match gridpoints
-    vol_cm = ft_convert_units(defaults.vol.vol,'cm');
-    elec_ft = ft_convert_units(elec_ft,'cm'); 
-
-    % Define the gridpoints
-    cfg              = [];
-    cfg.grid.xgrid   = defaults.grid.grid.xgrid; % -7 : 1 : 7;
-    cfg.grid.ygrid   = defaults.grid.grid.ygrid; % -10 : 1 : 7;
-    cfg.grid.zgrid   = defaults.grid.grid.zgrid; % -6 : 1 : 8;
-    cfg.headmodel    = vol_cm;
-    cfg.elec         = elec_ft;
-    grid_sourcemodel = ft_prepare_sourcemodel(cfg);
+%     % Convert to cm to match gridpoints
+%     vol_cm = ft_convert_units(defaults.vol.vol,'cm');
+%     elec_ft = ft_convert_units(elec_ft,'cm'); 
+% 
+%     % Define the gridpoints
+%     cfg              = [];
+%     cfg.grid.xgrid   = defaults.grid.grid.xgrid; % -7 : 1 : 7;
+%     cfg.grid.ygrid   = defaults.grid.grid.ygrid; % -10 : 1 : 7;
+%     cfg.grid.zgrid   = defaults.grid.grid.zgrid; % -6 : 1 : 8;
+%     cfg.headmodel    = vol_cm;
+%     cfg.elec         = elec_ft;
+%     grid_sourcemodel = ft_prepare_sourcemodel(cfg);
 
     % Optional: visualize modeled gridpoints inside the brain
     % figure;
@@ -152,6 +151,7 @@ for s = 1:length(subjects_to_process)
 
     % Exception: remove wrongly digitized electrodes from the preproc_data structure as well
     if ~isempty(exceptions.digitize) && any(strcmp(subj_code, exceptions.digitize(:,1)))
+        electrodes_to_remove = {'D32'}; % TEMP
         cfg = []; 
         cfg.channel = setdiff(preproc_data.label, electrodes_to_remove);
         preproc_data = ft_selectdata(cfg, preproc_data);
@@ -174,46 +174,49 @@ for s = 1:length(subjects_to_process)
 %     fprintf('\n✅ %s processed successfully.\n', subj_code)
 
 
-%     %% Test: compute leadfield in mm
-% 
-%     % Convert to cm to match gridpoints
-%     vol_mm = defaults.vol.vol;
-%     elec_ft_mm = ft_convert_units(elec_ft,'mm'); 
-% 
-%     % Define the gridpoints
-%     cfg              = [];
-%     cfg.grid.xgrid   = defaults.grid.grid.xgrid *10; 
-%     cfg.grid.ygrid   = defaults.grid.grid.ygrid *10; 
-%     cfg.grid.zgrid   = defaults.grid.grid.zgrid *10;
-%     cfg.headmodel    = vol_mm;
-%     cfg.elec         = elec_ft_mm;
-%     grid_sourcemodel_mm = ft_prepare_sourcemodel(cfg);
-% 
-%     % Prepare the leadfield
-%     cfg              = [];
-%     cfg.grid         = grid_sourcemodel_mm; 
-%     cfg.vol          = vol_mm;
-%     cfg.elec         = elec_ft_mm;
-%     cfg.channel      = preproc_data.label;  % explicit, to lock ordering
-%     grid_mm          = ft_prepare_leadfield(cfg, preproc_data); 
-%     % NOTE: the leadfield values are 1 orders of magnitude smaller than in grid (cm)!
+%% Test: compute leadfield in mm
+
+    % Convert to cm to match gridpoints
+    vol_mm = defaults.vol.vol;
+    elec_ft_mm = ft_convert_units(elec_ft,'mm'); 
+
+    % Define the gridpoints
+    cfg              = [];
+    cfg.grid.xgrid   = defaults.grid.grid.xgrid *10; 
+    cfg.grid.ygrid   = defaults.grid.grid.ygrid *10; 
+    cfg.grid.zgrid   = defaults.grid.grid.zgrid *10;
+    cfg.headmodel    = vol_mm;
+    cfg.elec         = elec_ft_mm;
+    grid_sourcemodel_mm = ft_prepare_sourcemodel(cfg);
+
+    % Prepare the leadfield
+    cfg              = [];
+    cfg.grid         = grid_sourcemodel_mm; 
+    cfg.vol          = vol_mm;
+    cfg.elec         = elec_ft_mm;
+    cfg.channel      = preproc_data.label;  % explicit, to lock ordering
+    grid_mm          = ft_prepare_leadfield(cfg, preproc_data); 
+    grid = grid_mm; 
+    save(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield '-mm']), 'grid')
+
+    % NOTE: the leadfield values are 2 orders of magnitude smaller than in grid (cm)!
 
     
     %% Quick P1 ERP source localization check after electrode alignment
     % TODO (@Danying): Could you check if this part is correct and a valid sanity-check for the headmodels?
     % We tried with LCMV but something was off
-    if ~isstruct(filenames.uni.preproc)
-        cfg = [];
-        cfg.trials = find(cell2mat(cellfun(@(x) isequal(x.condition, trialcodes.uni.vis), preproc_data.trialinfo, 'UniformOutput', false))); % select visual
-        preproc_data = ft_selectdata(cfg, preproc_data);
-    end
-    qc_headmodel_p1(paths, subj_code, preproc_data, defaults, elec_ft, grid, grid_sourcemodel, vol_cm);
+%     if ~isstruct(filenames.uni.preproc)
+%         cfg = [];
+%         cfg.trials = find(cell2mat(cellfun(@(x) isequal(x.condition, trialcodes.uni.vis), preproc_data.trialinfo, 'UniformOutput', false))); % select visual
+%         preproc_data = ft_selectdata(cfg, preproc_data);
+%     end
+%     qc_headmodel_p1(paths, subj_code, preproc_data, defaults, elec_ft, grid, grid_sourcemodel, vol_cm);
     
 
-    catch ME
-        subjects_failed = [subjects_failed string(subj_code)];
-        fprintf('\n❌ %s failed: %s\n', subj_code, ME.message);
-    end
+%     catch ME
+%         subjects_failed = [subjects_failed string(subj_code)];
+%         fprintf('\n❌ %s failed: %s\n', subj_code, ME.message);
+%     end
 
 end
 

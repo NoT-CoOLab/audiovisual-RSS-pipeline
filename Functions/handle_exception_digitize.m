@@ -1,4 +1,4 @@
-function cleaned = handle_exception_digitize(exceptions, subj_code, data_or_elec)
+function [cleaned, electrodes_to_remove] = handle_exception_digitize(exceptions, subj_code, data_or_elec)
 % HANDLE_EXCEPTIONS_DIGITIZE - Handle cases where electrodes were incorrectly digitized and marked as such in
 % 'exceptions.digitize'
 %
