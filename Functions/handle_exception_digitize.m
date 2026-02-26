@@ -44,6 +44,8 @@ if ~isempty(exceptions.digitize) && any(strcmp(subj_code, exceptions.digitize(:,
         cfg.channel = setdiff(data_or_elec.label, electrodes_to_remove); 
         data_or_elec = ft_selectdata(cfg, data_or_elec); 
     end 
+else
+    electrodes_to_remove = {};
 end
 
 % Whether modified or not, return the data/elec

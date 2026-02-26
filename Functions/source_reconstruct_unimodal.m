@@ -44,7 +44,7 @@ subjects_failed = [];
 
 for s = 1:length(subjects_to_process)
 
-    try
+%     try
 
         %% Load data
 
@@ -58,7 +58,7 @@ for s = 1:length(subjects_to_process)
         end
 
         load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.elec_aligned]), 'elec_ft');
-        load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield]), 'grid');
+        load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield]), 'grid'); % TEMP: test grid-mm '-mm'
 
 
         %% Loop through selected unimodal conditions
@@ -86,7 +86,7 @@ for s = 1:length(subjects_to_process)
              end    
            
             % Exception: remove wrongly digitized electrodes from the data structure, if any
-            preproc_data = handle_exception_digitize(exceptions, subj_code, preproc_data);
+            [preproc_data, ~] = handle_exception_digitize(exceptions, subj_code, preproc_data);
 
             % Select data for the specified condition
             trial_code = trialcodes.uni.(cond);
@@ -112,24 +112,25 @@ for s = 1:length(subjects_to_process)
 
                 %% Scalp Current Density transformation
 
-                % Check if this step was already done
-                scd_file     = fullfile(paths_subj.derivative.eeg, [subj_code '_aud_scd.mat']);
-                grid_file    = fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield_sl '.mat']);
-                elec_file    = fullfile(paths_subj.derivative.eeg, [subj_code '_aud_elec_scd.mat']);
-
-                if exist(scd_file,'file') && exist(grid_file,'file') && exist(elec_file,'file')
-
-                    load(scd_file,  'scd');
-                    load(grid_file, 'grid_sl');
-                    load(elec_file, 'elec_scd');
-
-                    fprintf('Loaded cached SCD aud files\n');
-                else
+%                 % Check if this step was already done
+%                 scd_file     = fullfile(paths_subj.derivative.eeg, [subj_code '_aud_scd.mat']);
+%                 grid_file    = fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield_sl '.mat']);
+%                 elec_file    = fullfile(paths_subj.derivative.eeg, [subj_code '_aud_elec_scd.mat']);
+% 
+%                 if exist(scd_file,'file') && exist(grid_file,'file') && exist(elec_file,'file')
+% 
+%                     load(scd_file,  'scd');
+%                     load(grid_file, 'grid_sl');
+%                     load(elec_file, 'elec_scd');
+% 
+%                     fprintf('Loaded cached SCD aud files\n');
+%                 else
                     % Compute
                     % Laplacian transformation of the sensor-level EEG data
                     cfg = [];
                     cfg.method = 'finite'; % was finite before, but Murzin uses splline
-                    cfg.elec = elec_ft;
+%                     cfg.elec = elec_ft;
+                    cfg.elec = elec_mm;
                     scd = ft_scalpcurrentdensity(cfg, preproc_data_cond);
 
                     % Make sure elec fields are consistent
@@ -137,13 +138,14 @@ for s = 1:length(subjects_to_process)
 
                     % Laplacian transformation of the source leadfields
                     grid_sl = grid;
-                    [grid_sl.leadfield, elec_scd] = lf_apply_scd(grid, scd.elec, elec_ft);
+%                     [grid_sl.leadfield, elec_scd] = lf_apply_scd(grid, scd.elec, elec_ft);
+                    [grid_sl.leadfield, elec_scd] = lf_apply_scd(grid, scd.elec, elec_mm);
                     scd = rmfield(scd, 'elec'); % will be set in beamformer()
 
                     % Save
-                    save(grid_file, 'grid_sl', '-v7.3');
-                    save(scd_file,  'scd', '-v7.3');
-                    save(elec_file, 'elec_scd', '-v7.3');
+%                     save(grid_file, 'grid_sl', '-v7.3');
+%                     save(scd_file,  'scd', '-v7.3');
+%                     save(elec_file, 'elec_scd', '-v7.3');
 
                     %% Plot raw vs CSD
 
@@ -192,7 +194,7 @@ for s = 1:length(subjects_to_process)
                     saveas(f, fullfile(paths.outputs.uni_aud_scd, [subj_code '_aud_raw-scd.jpg']));
                     close(f);
 
-                end
+%                 end
 
                 %%  Select data for the beamformer
 
@@ -232,7 +234,7 @@ for s = 1:length(subjects_to_process)
             end
 
             % Store normalized power estimated at all sources
-            save(fullfile(paths_subj.derivative.eeg, [subj_code '_' cond filenames.uni.source_power]), 'power_source_norm');
+%             save(fullfile(paths_subj.derivative.eeg, [subj_code '_' cond filenames.uni.source_power]), 'power_source_norm');
             
 
             % NOTE: computing the ITPC takes longer than power; comment this part out if irrelevant to your analyses
@@ -250,7 +252,7 @@ for s = 1:length(subjects_to_process)
             itpc_source_norm = average_time_freq(itpc_source_norm, defaults); 
 
             % Store normalized ITPC estimated at all sources
-            save(fullfile(paths_subj.derivative.eeg, [subj_code '_' cond filenames.uni.source_itpc]), 'itpc_source_norm');
+%             save(fullfile(paths_subj.derivative.eeg, [subj_code '_' cond filenames.uni.source_itpc]), 'itpc_source_norm');
 
             
             %% Plots
@@ -321,10 +323,10 @@ for s = 1:length(subjects_to_process)
 
         fprintf('\n✅ %s processed successfully.\n', subj_code)
 
-    catch ME
-        subjects_failed = [subjects_failed string(subj_code)];
-        fprintf('\n❌ %s failed: %s\n', subj_code, ME.message);
-    end
+%     catch ME
+%         subjects_failed = [subjects_failed string(subj_code)];
+%         fprintf('\n❌ %s failed: %s\n', subj_code, ME.message);
+%     end
 
 end
 
