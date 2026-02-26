@@ -139,12 +139,13 @@ for s = 1:length(subjects_to_process)
 
     % Define the gridpoints
     cfg              = [];
-    cfg.grid.xgrid   = defaults.grid.grid.xgrid; % -7 : 1 : 7;
-    cfg.grid.ygrid   = defaults.grid.grid.ygrid; % -10 : 1 : 7;
-    cfg.grid.zgrid   = defaults.grid.grid.zgrid; % -6 : 1 : 8;
+    cfg.xgrid   = defaults.grid.grid.xgrid; % -7 : 1 : 7;
+    cfg.ygrid   = defaults.grid.grid.ygrid; % -10 : 1 : 7;
+    cfg.zgrid   = defaults.grid.grid.zgrid; % -6 : 1 : 8;
     cfg.headmodel    = vol_cm;
     cfg.elec         = elec_ft;
     grid_sourcemodel = ft_prepare_sourcemodel(cfg);
+
 
     % Optional: visualize modeled gridpoints inside the brain
     % figure;
@@ -156,8 +157,8 @@ for s = 1:length(subjects_to_process)
 
     %% Prepare the leadfield
     cfg              = [];
-    cfg.grid         = grid_sourcemodel; 
-    cfg.vol          = vol_cm;
+    cfg.sourcemodel  = grid_sourcemodel; 
+    cfg.headmodel    = vol_cm;
     cfg.elec         = elec_ft;
     cfg.channel      = preproc_data.label;  % explicit, to lock ordering
     grid             = ft_prepare_leadfield(cfg, preproc_data); 
