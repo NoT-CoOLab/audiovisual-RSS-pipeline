@@ -1,4 +1,4 @@
-function cleaned = handle_exception_digitize(exceptions, subj_code, data_or_elec)
+function [cleaned, electrodes_to_remove] = handle_exception_digitize(exceptions, subj_code, data_or_elec)
 % HANDLE_EXCEPTIONS_DIGITIZE - Handle cases where electrodes were incorrectly digitized and marked as such in
 % 'exceptions.digitize'
 %
@@ -9,6 +9,7 @@ function cleaned = handle_exception_digitize(exceptions, subj_code, data_or_elec
 % 
 % Outputs:
 %   cleaned (struct): The data_or_elec without the bad electrodes
+%   electrodes_to_remove (cell array): The bad electrode labels, to later remove them from preproc data if the input was elec
 
 % Check if the input is a data or elec structure
 if isfield(data_or_elec, 'fsample') % this assumes only a data structure has an fsample field
@@ -44,6 +45,8 @@ if ~isempty(exceptions.digitize) && any(strcmp(subj_code, exceptions.digitize(:,
         cfg.channel = setdiff(data_or_elec.label, electrodes_to_remove); 
         data_or_elec = ft_selectdata(cfg, data_or_elec); 
     end 
+else
+    electrodes_to_remove = {};
 end
 
 % Whether modified or not, return the data/elec

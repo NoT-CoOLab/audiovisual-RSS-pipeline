@@ -33,6 +33,7 @@
     xlabel('Time (s)');
     ylabel('Amplitude');
     yl = ylim;
+    xlim([0 0.4]);
     text(mean(p1_win), yl(2), sprintf('P1: %.0f–%.0f ms', p1_win(1)*1000, p1_win(2)*1000), ...
         'VerticalAlignment','top','HorizontalAlignment','center');
     
@@ -73,7 +74,7 @@
     % LCMV beamformer
     cfg = [];
     cfg.method              = 'lcmv';
-    cfg.grid                = leadfield; % leadfield created from create_subject_headmodels
+    cfg.sourcemodel         = leadfield; % leadfield created from create_subject_headmodels
     cfg.headmodel           = vol_cm;
     cfg.elec                = elec_ft;
     cfg.channel             = tl_cov.label;

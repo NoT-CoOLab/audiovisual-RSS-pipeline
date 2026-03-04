@@ -70,7 +70,21 @@ for s = 1:length(subjects_to_process)
     elec_mm.label{129} = 'Nasion'; % compatibility
 
     % Exception: remove wrongly digitized electrodes from the elec structure, if any
-    elec_mm = handle_exception_digitize(exceptions, subj_code, elec_mm);
+    [elec_mm, electrodes_to_remove] = handle_exception_digitize(exceptions, subj_code, elec_mm);
+
+    % Load unimodal preprocessed data
+    if isstruct(filenames.uni.preproc)
+        load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.uni.preproc.vis]), 'preproc_data'); % Handle case where separate unimodal files exist (e.g., aud and vis)
+    else
+        load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.uni.preproc]), 'preproc_data');
+    end
+
+    % Exception: remove wrongly digitized electrodes from the preproc_data structure as well
+    if ~isempty(electrodes_to_remove)
+        cfg = []; 
+        cfg.channel = setdiff(preproc_data.label, electrodes_to_remove);
+        preproc_data = ft_selectdata(cfg, preproc_data);
+    end
 
 
     %% Align electrode structure to the BEM
@@ -120,17 +134,21 @@ for s = 1:length(subjects_to_process)
     %% Prepare the subject-specific grid used for source reconstruction
 
     % Convert to cm to match gridpoints
+    % TODO (@Danying): Why did you choose cm for this step? It would be nice to have it in mm, to be consistent with default
+    % variables, also because everything is converted into mm for the beamformer anyway. I (LH) checked, and creating the
+    % 'grid' (incl. leadfields) in mm did not change peak voxels. So it should be fine to change it, but please confirm, thanks
     vol_cm = ft_convert_units(defaults.vol.vol,'cm');
     elec_ft = ft_convert_units(elec_ft,'cm'); 
 
     % Define the gridpoints
     cfg              = [];
-    cfg.grid.xgrid   = defaults.grid.grid.xgrid; % -7 : 1 : 7;
-    cfg.grid.ygrid   = defaults.grid.grid.ygrid; % -10 : 1 : 7;
-    cfg.grid.zgrid   = defaults.grid.grid.zgrid; % -6 : 1 : 8;
+    cfg.xgrid   = defaults.grid.grid.xgrid; % -7 : 1 : 7;
+    cfg.ygrid   = defaults.grid.grid.ygrid; % -10 : 1 : 7;
+    cfg.zgrid   = defaults.grid.grid.zgrid; % -6 : 1 : 8;
     cfg.headmodel    = vol_cm;
     cfg.elec         = elec_ft;
     grid_sourcemodel = ft_prepare_sourcemodel(cfg);
+
 
     % Optional: visualize modeled gridpoints inside the brain
     % figure;
@@ -140,25 +158,10 @@ for s = 1:length(subjects_to_process)
     % ft_plot_mesh(vol_cm.bnd(3),'edgecolor','none','facecolor',[0.4 0.6 0.4],'facealpha',0.6);
 
 
-    %% Load unimodal preprocessed data
-    if isstruct(filenames.uni.preproc)
-        load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.uni.preproc.vis]), 'preproc_data'); % Handle case where separate unimodal files exist (e.g., aud and vis)
-    else
-        load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.uni.preproc]), 'preproc_data');
-    end
-
-    % Exception: remove wrongly digitized electrodes from the preproc_data structure as well
-    if ~isempty(exceptions.digitize) && any(strcmp(subj_code, exceptions.digitize(:,1)))
-        cfg = []; 
-        cfg.channel = setdiff(preproc_data.label, electrodes_to_remove);
-        preproc_data = ft_selectdata(cfg, preproc_data);
-    end
-
-
     %% Prepare the leadfield
     cfg              = [];
-    cfg.grid         = grid_sourcemodel; 
-    cfg.vol          = vol_cm;
+    cfg.sourcemodel  = grid_sourcemodel; 
+    cfg.headmodel    = vol_cm;
     cfg.elec         = elec_ft;
     cfg.channel      = preproc_data.label;  % explicit, to lock ordering
     grid             = ft_prepare_leadfield(cfg, preproc_data); 

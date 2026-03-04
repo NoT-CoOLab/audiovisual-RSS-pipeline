@@ -54,7 +54,7 @@ for s = 1:length(subjects_to_process)
         preproc_data = preproc_data.(fieldname_data{1}); % handle potentially different names of the stored variable
 
         % Exception: remove wrongly digitized electrodes from the data structure, if any
-        preproc_data = handle_exception_digitize(exceptions, subj_code, preproc_data);
+        [preproc_data, ~] = handle_exception_digitize(exceptions, subj_code, preproc_data);
 
         % Get (remaining) nr of channels
         nr_channels = numel(preproc_data.label);
@@ -79,6 +79,7 @@ for s = 1:length(subjects_to_process)
         cfg.elec = ft_convert_units(elec_ft,'mm');
         scd = ft_scalpcurrentdensity(cfg,preproc_data); % for final output
         scd_fil = ft_scalpcurrentdensity(cfg,preproc_data_fil); % to enhance beamformer
+        % TODO: As in unimodal, "Warning: trying to correct the units, assuming uV and mm" - Is this an issue?
 
         % Beamformer - left hemisphere
         subset_left = defaults.lay.pos(1:nr_channels,1)<=0;
@@ -142,8 +143,7 @@ for s = 1:length(subjects_to_process)
         cfg_topo.layout = defaults.lay.cfg.layout;
         cfg_topo.parameter = 'powspctrm';
         cfg_topo.colormap = 'jet';
-        cfg_topo.marker = 'on';
-        cfg_topo.electrodes = 'labels';
+        cfg_topo.marker = 'labels';
         cfg_topo.comment = 'no';
         cfg_topo.colorbar = 'yes';
 
