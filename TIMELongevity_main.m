@@ -73,12 +73,13 @@ defaults.foi = 4.0; % THETA - exact frequency of interest = frequency of stimula
 defaults.foi_band = [(defaults.foi-0.5) (defaults.foi+0.5)]; % narrow band around the frequency of interest to average over
 defaults.foi_steps_pow_itpc = (defaults.foi-1):0.5:(defaults.foi+1); % min freq : steps : max freq to compute power and itpc
 defaults.toi_band = [0.75 2.75]; % narrow band around the time of interest to average over
-defaults.toi_steps_pow_itpc = -1:0.05:4; % min time : steps : max time to compute power and itpc
-defaults.trial_buffered = [-1 4]; % timeband in s including the full trial and pre-trial + post-trial buffers without stimulation
-defaults.lcmv_bandpass_freqs = [(defaults.foi -17.5) (defaults.foi +17.5)]; % lower and upper frequency limits for the bandpass filter to apply before the LCMV beamformer for multimodal data
+defaults.toi_steps_pow_itpc = -2:0.05:5; % min time : steps : max time to compute power and itpc
+defaults.trial_buffered = [-2 5]; % timeband in s including the full trial and pre-trial + post-trial buffers without stimulation
+defaults.lcmv_bandpass_freqs = [(defaults.foi -2.5) (defaults.foi +5)]; % lower and upper frequency limits for the bandpass filter to apply before the LCMV beamformer for multimodal data (for theta we use [1.5 9] Hz)
 defaults.backsort_bandpass_freqs = [(defaults.foi-2.5) (defaults.foi+2.5)]; % lower and upper frequency limits for the bandpass filter to apply before conversion of source-level multimodal data to Hilbert angles
-defaults.baseline = [-0.75 -0.25]; % timeband for baseline correction 
-defaults.normalize = 'balanced'; % Normalization approach for all power and ITPC data: 'baseline', 'shuffle', or 'balanced' (see normalize_output())
+defaults.baseline = [-1.75 -0.25]; % timeband for baseline correction 
+defaults.normalize = 'baseline'; % Normalization approach for all power and ITPC data: 'baseline', 'shuffle', or 'balanced' (see normalize_output())
+defaults.phase_trial_info = 6; % numeric column index (if trialinfo is numeric matrix) ot char
 
 % Define permutation parameters
 defaults.seed = 0; % default seed for reproducibility (an arbitrary number)
@@ -133,7 +134,7 @@ exceptions.conditions = {}; % subjects who lack data in a certain condition
 %% Run the source reconstruction pipeline
 
 % Create a headmodel for each subject (interactive user input required)
-create_subject_headmodels(paths, filenames, defaults, exceptions, subject_codes);
+create_subject_headmodels(paths, filenames, defaults, exceptions, [], subject_codes);
 
 % Source-reconstruct unimodal data (passive - can run in the background)
 source_reconstruct_unimodal(paths, filenames, defaults, exceptions, trialcodes, subject_codes, []);

@@ -1,4 +1,4 @@
-function plot_source_time_series(subj_code, defaults, source_ROI_aud_left, source_ROI_aud_right, source_ROI_vis, phaseVal, stateTxt)
+function plot_source_time_series(subj_code, defaults, source_ROI_aud_left, source_ROI_aud_right, source_ROI_vis, phaseVal, stateTxt, ax)
 % SANITY_PLOT_SOURCES_PHASE
 % Plot average time courses for a chosen phase from the aud left, aud right, and vis ROI sources.
 % Call once before and one after sign flipping. 
@@ -10,14 +10,29 @@ function plot_source_time_series(subj_code, defaults, source_ROI_aud_left, sourc
 %   phaseVal   : numeric phase to select (e.g., 90 or 270)
 %   stateTxt   : 'before' / 'after' (or any label)
 
+if nargin < 8 || isempty(ax)
+    fh = figure('Color','w','Position',[320 240 600 420]);
+    ax = gca;
+else
+    fh = ancestor(ax,'figure');
+end
+
+axes(ax); cla(ax); hold(ax,'on');
+
 if isempty(stateTxt), stateTxt = ''; end
 if isnumeric(subj_code), s = sprintf('%02d',subj_code); else, s = char(subj_code); end
 hasVis = ~isempty(source_ROI_vis);
 
 % -------- select trials by phase (fallback to ALL with a warning) --------
-sel_alg = select_by_phase(source_ROI_aud_left, phaseVal, '');
-sel_arg = select_by_phase(source_ROI_aud_right, phaseVal, '');
-if hasVis, sel_vis = select_by_phase(source_ROI_vis, phaseVal, ''); end
+if isfield(defaults,'phase_trial_info') && ~isempty(defaults.phase_trial_info)
+    phaseField = defaults.phase_trial_info;
+else
+    phaseField = [];
+end
+
+sel_alg = select_by_phase(source_ROI_aud_left, phaseVal, phaseField);
+sel_arg = select_by_phase(source_ROI_aud_right, phaseVal, phaseField);
+if hasVis, sel_vis = select_by_phase(source_ROI_vis, phaseVal, phaseField); end
 
 
 % Filter data with fieldtrip
@@ -67,10 +82,10 @@ end
 
 % Print quick summary
 if hasVis
-    fprintf('sub-%s | phase %g | %s | BP [%g %g] Hz | r(AL,AR)=%.2f  r(AL,VIS)=%.2f  r(AR,VIS)=%.2f\n', ...
+    fprintf('%s | phase %g | %s | BP [%g %g] Hz | r(AL,AR)=%.2f  r(AL,VIS)=%.2f  r(AR,VIS)=%.2f\n', ...
         s, phaseVal, stateTxt, bpRange(1), bpRange(2), r_AL_AR, r_AL_VIS, r_AR_VIS);
 else
-    fprintf('sub-%s | phase %g | %s | BP [%g %g] Hz | r(AL,AR)=%.2f\n', ...
+    fprintf('%s | phase %g | %s | BP [%g %g] Hz | r(AL,AR)=%.2f\n', ...
         s, phaseVal, stateTxt, bpRange(1), bpRange(2), r_AL_AR);
 end
 
@@ -81,7 +96,6 @@ ymax = max(1e-6, max(abs(Y)));
 usedYLim = [-1.05*ymax, 1.05*ymax];
 
 % -------- plot --------
-fh = figure('Color','w','Position',[320 240 600 420]); hold on;
 plot(t, alg_bp , 'b', 'LineWidth',1.2);
 plot(t, arg_bp , 'r', 'LineWidth',1.2);
 leg = {'source aud left','source aud right'};
@@ -89,7 +103,7 @@ if hasVis
     plot(t, vis_bp, 'Color',[0.93 0.69 0.13], 'LineWidth',1.2);
     leg{end+1} = 'source vis';
 end
-title(sprintf('sub-%s phase %g — %s', s, phaseVal, stateTxt));
+title(sprintf('%s phase %g — %s', s, phaseVal, stateTxt));
 xlabel('time (s)'); ylabel('voltage'); ylim(usedYLim); box on;
 legend(leg,'Location','northeast');
 
@@ -102,19 +116,21 @@ fs = 1 / mean(diff(t));   % sampling rate
 % --- Hilbert transform to get instantaneous phase ---
 alg_phase = angle(hilbert(alg_avg));
 arg_phase = angle(hilbert(arg_avg));
-vis_phase = angle(hilbert(vis_avg));
 
-% --- Phase difference in degrees (wrapped between -180 and 180) ---
-phaseDiff_vis_AL = rad2deg(wrapToPi(vis_phase - alg_phase));
-phaseDiff_vis_AR = rad2deg(wrapToPi(vis_phase - arg_phase));
+if hasVis
+    vis_phase = angle(hilbert(vis_avg));
 
-% --- Optional: compute circular mean phase difference over time ---
-meanDiff_vis_AL = rad2deg(angle(mean(exp(1i * deg2rad(phaseDiff_vis_AL)))));
-meanDiff_vis_AR = rad2deg(angle(mean(exp(1i * deg2rad(phaseDiff_vis_AR)))));
+    % --- Phase difference in degrees (wrapped between -180 and 180) ---
+    phaseDiff_vis_AL = rad2deg(wrapToPi(vis_phase - alg_phase));
+    phaseDiff_vis_AR = rad2deg(wrapToPi(vis_phase - arg_phase));
 
-fprintf('Mean phase difference (VIS–AL): %.1f°\n', meanDiff_vis_AL);
-fprintf('Mean phase difference (VIS–AR): %.1f°\n', meanDiff_vis_AR);
+    % --- Optional: compute circular mean phase difference over time ---
+    meanDiff_vis_AL = rad2deg(angle(mean(exp(1i * deg2rad(phaseDiff_vis_AL)))));
+    meanDiff_vis_AR = rad2deg(angle(mean(exp(1i * deg2rad(phaseDiff_vis_AR)))));
 
+    fprintf('Mean phase difference (VIS–AL): %.1f°\n', meanDiff_vis_AL);
+    fprintf('Mean phase difference (VIS–AR): %.1f°\n', meanDiff_vis_AR);
+end
 end
 
 % ================= helpers =================
@@ -125,28 +141,69 @@ sel = true(1,nT);  % fallback = all
 if ~isfield(src,'trialinfo') || isempty(src.trialinfo), return; end
 ti = src.trialinfo;
 
+% Decide which field/column to use if not provided
+fld = '';
+if nargin >= 3 && ~isempty(phaseField)
+    if isstring(phaseField) || ischar(phaseField)
+        fld = char(phaseField);
+    end
+end
+
+cand = {'phase','phase_offset','phaseOffset','phaseDiff'};
+
+vals = []; 
+
 % Expect cell array of structs (as in your pipeline)
 if iscell(ti) && ~isempty(ti) && isstruct(ti{1})
-    fld = char(phaseField);
     if isempty(fld)
-        cand = {'phase','phase_offset','phaseOffset','phaseDiff'};
         for k = 1:numel(cand)
             if isfield(ti{1}, cand{k}), fld = cand{k}; break; end
         end
     end
     if ~isempty(fld) && isfield(ti{1}, fld)
         try
-            vals = cellfun(@(x) x.(fld), ti, 'UniformOutput', true);
-            if isnumeric(vals)
-                sel = (vals == phaseVal);
-                if ~any(sel)
-                    warning('No trials match phase=%g (field "%s"); using ALL trials.', phaseVal, fld);
-                    sel = true(1,nT);
-                end
-            end
+            v = cellfun(@(x) x.(fld), ti);
+            if isnumeric(v), vals = v(:)'; end
         catch
-            % keep ALL
         end
+    end
+
+% if it is a numeric matrix (phaseField = column index)
+elseif isnumeric(ti) && ~isvector(ti)
+    if nargin >= 3 && ~isempty(phaseField) && isnumeric(phaseField) && isscalar(phaseField)
+        col = phaseField;
+        if size(ti,1) == nT && col <= size(ti,2)
+            vals = ti(:,col)';          % rows = trials
+        elseif size(ti,2) == nT && col <= size(ti,1)
+            vals = ti(col,:);           % cols = trials
+        end
+    end
+
+% if it is a vector
+elseif isnumeric(ti) && isvector(ti)
+    vals = ti(:)';
+
+% if it is a table
+elseif istable(ti)
+    if isempty(fld)
+        for k = 1:numel(cand)
+            if any(strcmp(ti.Properties.VariableNames, cand{k})), fld = cand{k}; break; end
+        end
+    end
+    if ~isempty(fld) && any(strcmp(ti.Properties.VariableNames, fld))
+        v = ti.(fld);
+        if isnumeric(v), vals = v(:)'; end
+    end
+end
+
+if ~isempty(vals)
+    m = min(numel(vals), nT);
+    sel = true(1,nT);
+    sel(1:m) = (vals(1:m) == phaseVal);
+
+    if ~any(sel)
+        warning('No trials match phase=%g; using ALL trials.', phaseVal);
+        sel = true(1,nT);
     end
 end
 end

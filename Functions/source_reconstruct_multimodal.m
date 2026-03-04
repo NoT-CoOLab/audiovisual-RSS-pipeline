@@ -30,6 +30,8 @@ paths.outputs.multi_after_flip = setup_dir(fullfile(paths.outputs.multi, 'sign-f
 
 % To catch any errors
 subjects_failed = [];
+fail_report = struct('subj', {}, 'cond', {}, 'identifier', {}, 'message', {}, 'file', {}, 'line', {}, 'name', {});
+cond = ""; 
 
 for s = 1:length(subjects_to_process)
 
@@ -60,14 +62,12 @@ for s = 1:length(subjects_to_process)
 
         %% Bandpass-filter the data in case of a gamma-band stimulation frequency
         % TODO (@Danying): what's the approach for theta? with/without bandpass filter and if so, which bandwidth?
-        if defaults.foi > 30
-            cfg = [];
-            cfg.bpfilter = 'yes';
-            cfg.bpfreq = defaults.lcmv_bandpass_freqs;
-            cfg.bpfilttype = 'fir';
-            preproc_data_fil = ft_preprocessing(cfg,preproc_data);
-        end
 
+        cfg = [];
+        cfg.bpfilter = 'yes';
+        cfg.bpfreq = defaults.lcmv_bandpass_freqs;
+        cfg.bpfilttype = 'fir';
+        preproc_data_fil = ft_preprocessing(cfg,preproc_data);
 
         %% Reconstruct data at auditory ROIs
         % Following the approach by Murzin et al. (2013) - additional bandpass filter and hemisphere separation to reconstruct
@@ -148,31 +148,56 @@ for s = 1:length(subjects_to_process)
         cfg_topo.colorbar = 'yes';
 
         % Plot and store
-        f = figure(Name='Filters BEFORE flip');
-        f.Position = [200 300 1500 700];
-    
-        ax1 = subplot(1,3,1);
-        title('Filters AUD LEFT (original)');
-        cfg_topo.figure = ax1;
-        ft_topoplotTFR(cfg_topo, fil_plot_aud_left);
+        if isequal(defaults.foi,4) % if theta, we double-check the time series
 
-        ax2 = subplot(1,3,2);
-        title('Filters AUD RIGHT (original)');
-        cfg_topo.figure = ax2;
-        ft_topoplotTFR(cfg_topo, fil_plot_aud_right);
+            f = figure('Name','Filters BEFORE flip','Color','w','Position',[200 100 1500 900]);
+            tiledlayout(2,3,'Padding','compact','TileSpacing','compact');
 
-        ax3 = subplot(1,3,3);
-        title('Filters VIS (original)');
-        cfg_topo.figure = ax3;
-        ft_topoplotTFR(cfg_topo, fil_plot_vis);
+            ax1 = nexttile(1);
+            title('Filters AUD LEFT (original)');
+            cfg_topo.figure = ax1;
+            ft_topoplotTFR(cfg_topo, fil_plot_aud_left);
+
+            ax2 = nexttile(2);
+            title('Filters AUD RIGHT (original)');
+            cfg_topo.figure = ax2;
+            ft_topoplotTFR(cfg_topo, fil_plot_aud_right);
+
+            ax3 = nexttile(3);
+            title('Filters VIS (original)');
+            cfg_topo.figure = ax3;
+            ft_topoplotTFR(cfg_topo, fil_plot_vis);
+
+            % time series row 
+            ax4 = nexttile([1 3]); % span bottom row
+            plot_source_time_series(subj_code, defaults, ...
+                source_ROI_aud_left, source_ROI_aud_right, source_ROI_vis, ...
+                0, 'before realign', ax4);
+
+        else
+
+            f = figure('Name','Filters BEFORE flip');
+            f.Position = [200 300 1500 700];
+
+            ax1 = subplot(1,3,1);
+            title('Filters AUD LEFT (original)');
+            cfg_topo.figure = ax1;
+            ft_topoplotTFR(cfg_topo, fil_plot_aud_left);
+
+            ax2 = subplot(1,3,2);
+            title('Filters AUD RIGHT (original)');
+            cfg_topo.figure = ax2;
+            ft_topoplotTFR(cfg_topo, fil_plot_aud_right);
+
+            ax3 = subplot(1,3,3);
+            title('Filters VIS (original)');
+            cfg_topo.figure = ax3;
+            ft_topoplotTFR(cfg_topo, fil_plot_vis);
+
+        end
 
         % Save the plot
         saveas(f, fullfile(paths.outputs.multi_before_flip, [subj_code '_filters_before-flip.jpg'])); % don't close this; needed for manual sign flip
-
-        % Plot the time series (only relevant for theta)
-        if defaults.foi < 8.0
-            plot_source_time_series(subj_code, defaults, source_ROI_aud_left, source_ROI_aud_right, source_ROI_vis, 90, 'before realign');
-        end
 
         %% Manual sign flipping
         
@@ -199,35 +224,61 @@ for s = 1:length(subjects_to_process)
 
 
         %% Replot after sign flip
+        if isequal(defaults.foi,4)
 
-        f = figure(Name='Filters AFTER flip');
-        f.Position = [200 300 1500 700];
-    
-        ax1 = subplot(1,3,1);
-        title(sprintf('Filters AUD LEFT (flipped - %s)', choices{1,1}));
-        cfg_topo.figure = ax1;
-        fil_plot_aud_left.powspctrm = fil_plot_aud_left.powspctrm * flp_sign(1);
-        ft_topoplotTFR(cfg_topo, fil_plot_aud_left);
+            f = figure('Name','Filters AFTER flip','Color','w','Position',[200 100 1500 900]);
+            tiledlayout(2,3,'Padding','compact','TileSpacing','compact');
 
-        ax2 = subplot(1,3,2);
-        title(sprintf('Filters AUD RIGHT (flipped - %s)', choices{1,2}));
-        cfg_topo.figure = ax2;
-        fil_plot_aud_right.powspctrm = fil_plot_aud_right.powspctrm * flp_sign(2);
-        ft_topoplotTFR(cfg_topo, fil_plot_aud_right);
+            ax1 = nexttile(1);
+            title(sprintf('Filters AUD LEFT (flipped - %s)', choices{1,1}));
+            cfg_topo.figure = ax1;
+            fil_plot_aud_left.powspctrm = fil_plot_aud_left.powspctrm * flp_sign(1);
+            ft_topoplotTFR(cfg_topo, fil_plot_aud_left);
 
-        ax3 = subplot(1,3,3);
-        title(sprintf('Filters VIS (flipped - %s)', choices{1,3}));
-        cfg_topo.figure = ax3;
-        fil_plot_vis.powspctrm = fil_plot_vis.powspctrm * flp_sign(3);
-        ft_topoplotTFR(cfg_topo, fil_plot_vis);
+            ax2 = nexttile(2);
+            title(sprintf('Filters AUD RIGHT (flipped - %s)', choices{1,2}));
+            cfg_topo.figure = ax2;
+            fil_plot_aud_right.powspctrm = fil_plot_aud_right.powspctrm * flp_sign(2);
+            ft_topoplotTFR(cfg_topo, fil_plot_aud_right);
 
-        % Save the plot
-        saveas(f, fullfile(paths.outputs.multi_after_flip, [subj_code '_filters_after-flip.jpg'])); % don't close this; needed for manual sign flip
+            ax3 = nexttile(3);
+            title(sprintf('Filters VIS (flipped - %s)', choices{1,3}));
+            cfg_topo.figure = ax3;
+            fil_plot_vis.powspctrm = fil_plot_vis.powspctrm * flp_sign(3);
+            ft_topoplotTFR(cfg_topo, fil_plot_vis);
 
-        % Plot the flipped time series (only relevant for theta)
-        if defaults.foi < 8.0
-            plot_source_time_series(subj_code, defaults, source_ROI_aud_left, source_ROI_aud_right, source_ROI_vis, 90, 'after realign');
+            % bottom row: time series
+            ax4 = nexttile([1 3]);
+            plot_source_time_series(subj_code, defaults, ...
+                source_ROI_aud_left, source_ROI_aud_right, source_ROI_vis, ...
+                0, 'after realign', ax4);
+
+        else
+
+            f = figure('Name','Filters AFTER flip');
+            f.Position = [200 300 1500 700];
+
+            ax1 = subplot(1,3,1);
+            title(sprintf('Filters AUD LEFT (flipped - %s)', choices{1,1}));
+            cfg_topo.figure = ax1;
+            fil_plot_aud_left.powspctrm = fil_plot_aud_left.powspctrm * flp_sign(1);
+            ft_topoplotTFR(cfg_topo, fil_plot_aud_left);
+
+            ax2 = subplot(1,3,2);
+            title(sprintf('Filters AUD RIGHT (flipped - %s)', choices{1,2}));
+            cfg_topo.figure = ax2;
+            fil_plot_aud_right.powspctrm = fil_plot_aud_right.powspctrm * flp_sign(2);
+            ft_topoplotTFR(cfg_topo, fil_plot_aud_right);
+
+            ax3 = subplot(1,3,3);
+            title(sprintf('Filters VIS (flipped - %s)', choices{1,3}));
+            cfg_topo.figure = ax3;
+            fil_plot_vis.powspctrm = fil_plot_vis.powspctrm * flp_sign(3);
+            ft_topoplotTFR(cfg_topo, fil_plot_vis);
+
         end
+        
+        saveas(f, fullfile(paths.outputs.multi_after_flip, [subj_code '_filters_after-flip.jpg'])); % don't close this; needed for manual sign flip
 
         % Save the source-level, flipped data for each ROI
         save(fullfile(paths_subj.derivative.eeg, [subj_code filenames.multi.source_ROIs]), 'source_ROI_aud_left','source_ROI_aud_right', 'source_ROI_vis');
@@ -235,16 +286,43 @@ for s = 1:length(subjects_to_process)
 
     fprintf('\n✅ Subj %s processed successfully.\n', subj_code)
 
-    catch ME
+ catch ME
         subjects_failed = [subjects_failed string(subj_code)];
-        fprintf('\n❌ Subj %s failed: %s\n', subj_code, ME.message);
+        fprintf('\n❌ %s failed: %s\n', subj_code, ME.message);
+
+        % best available location info
+        file = ""; line = NaN; name = "";
+        if ~isempty(ME.stack)
+            file = string(ME.stack(1).file);
+            line = ME.stack(1).line;
+            name = string(ME.stack(1).name);
+        end
+
+        % store full report row
+        fail_report(end+1) = struct( ...
+            'subj',       string(subj_code), ...
+            'cond',       string(cond), ...
+            'identifier', string(ME.identifier), ...
+            'message',    string(ME.message), ...
+            'file',       file, ...
+            'line',       line, ...
+            'name',       name );
     end
+
 end
 
 if ~isempty(subjects_failed)
     fprintf('\n⚠ WARNING: The code failed for the following subjects:\n')
-    for s = subjects_failed
-        fprintf('\nSubj %s\n', s);
+    for k = 1:numel(fail_report)
+        r = fail_report(k);
+        fprintf('\n %s | cond=%s\n', r.subj, r.cond);
+        if strlength(r.identifier) > 0
+            fprintf('  error id: %s\n', r.identifier);
+        end
+        fprintf('  msg: %s\n', r.message);
+        if strlength(r.file) > 0
+            fprintf('  at: line %d in %s\n', r.line, r.name);
+        end
     end
 else
     fprintf('\n✅ All selected subjects processed successfully\n')
