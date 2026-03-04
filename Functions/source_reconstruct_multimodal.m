@@ -284,7 +284,7 @@ for s = 1:length(subjects_to_process)
         save(fullfile(paths_subj.derivative.eeg, [subj_code filenames.multi.source_ROIs]), 'source_ROI_aud_left','source_ROI_aud_right', 'source_ROI_vis');
         close(f);
 
-    fprintf('\n✅ Subj %s processed successfully.\n', subj_code)
+    fprintf('\n✅ %s processed successfully.\n', subj_code)
 
  catch ME
         subjects_failed = [subjects_failed string(subj_code)];
