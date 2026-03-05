@@ -96,6 +96,12 @@ if hasVis
     vis_plot = vis_bp / max(eps, std(vis_bp,'omitnan'));
 end
 
+% -------- y-lims --------
+Y = [alg_avg(:); arg_avg(:)];
+if hasVis, Y = [Y; vis_avg(:)]; end
+ymax = max(1e-6, max(abs(Y)));
+usedYLim = ylim([-1.1*ymax 1.1*ymax]);
+
 % -------- plot --------
 plot(t, alg_plot , 'b', 'LineWidth',1.2);
 plot(t, arg_plot , 'r', 'LineWidth',1.2);
@@ -105,7 +111,7 @@ if hasVis
     leg{end+1} = 'source vis';
 end
 title(sprintf('%s phase %g — %s', s, phaseVal, stateTxt));
-xlabel('time (s)'); ylabel('voltage'); ylim([-4 4]); box on;
+xlabel('time (s)'); ylabel('voltage'); ylim(usedYLim); box on;
 legend(leg,'Location','northeast');
 
 
