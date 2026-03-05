@@ -89,22 +89,23 @@ else
         s, phaseVal, stateTxt, bpRange(1), bpRange(2), r_AL_AR);
 end
 
-% -------- y-lims --------
-Y = [alg_avg(:); arg_avg(:)];
-if hasVis, Y = [Y; vis_avg(:)]; end
-ymax = max(1e-6, max(abs(Y)));
-usedYLim = [-1.05*ymax, 1.05*ymax];
+% --- scaled copies only for plotting (does not change data) ---
+alg_plot = alg_bp / max(eps, std(alg_bp,'omitnan'));
+arg_plot = arg_bp / max(eps, std(arg_bp,'omitnan'));
+if hasVis
+    vis_plot = vis_bp / max(eps, std(vis_bp,'omitnan'));
+end
 
 % -------- plot --------
-plot(t, alg_bp , 'b', 'LineWidth',1.2);
-plot(t, arg_bp , 'r', 'LineWidth',1.2);
+plot(t, alg_plot , 'b', 'LineWidth',1.2);
+plot(t, arg_plot , 'r', 'LineWidth',1.2);
 leg = {'source aud left','source aud right'};
 if hasVis
-    plot(t, vis_bp, 'Color',[0.93 0.69 0.13], 'LineWidth',1.2);
+    plot(t, vis_plot, 'Color',[0.93 0.69 0.13], 'LineWidth',1.2);
     leg{end+1} = 'source vis';
 end
 title(sprintf('%s phase %g — %s', s, phaseVal, stateTxt));
-xlabel('time (s)'); ylabel('voltage'); ylim(usedYLim); box on;
+xlabel('time (s)'); ylabel('voltage'); ylim([-4 4]); box on;
 legend(leg,'Location','northeast');
 
 
