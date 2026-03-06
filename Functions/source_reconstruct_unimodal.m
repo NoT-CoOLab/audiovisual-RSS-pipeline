@@ -58,7 +58,7 @@ for s = 1:length(subjects_to_process)
         end
 
         load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.elec_aligned]), 'elec_ft');
-        load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield]), 'grid'); % TEMP: test grid-mm '-mm'
+        load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield '-mm']), 'grid'); % TEMP: test grid-mm 
 
 
         %% Loop through selected unimodal conditions
@@ -315,8 +315,8 @@ for s = 1:length(subjects_to_process)
                     plot_peak_voxel(data_to_plot.(name), defaults); % plot dominant voxel for this subject and condition
 
                     % Save the plot and close
-                    saveas(gcf, fullfile(paths.outputs.(['uni_' cond '_voxels']), [subj_code '_' name '_peak-voxel.jpg']));   
-                    close(gcf);
+%                     saveas(gcf, fullfile(paths.outputs.(['uni_' cond '_voxels']), [subj_code '_' name '_peak-voxel.jpg']));   
+%                     close(gcf);
                 end
             end
         end
