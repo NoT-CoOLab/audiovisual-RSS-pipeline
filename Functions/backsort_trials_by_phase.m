@@ -12,7 +12,14 @@ function data_for_stats = backsort_trials_by_phase(paths, filenames, defaults, t
 %
 % Outputs:
 %   data_for_stats (table): Comprehensive table for statistical analyses
-
+%
+% Note:
+%   Trials are always reassigned into four phase bins (0°, 90°, 180°, 270°).
+%   However, the summary plot of subject-wise recall accuracy compares only the
+%   study-relevant opposite phase pair, specified in defaults.phase_condition.
+%   Use:
+%       defaults.phase_condition = '0_180'   for studies where 0° vs 180° is of interest
+%       defaults.phase_condition = '90_270'  for studies where 90° vs 270° is of interest
 
 %% Preparations
 
@@ -28,9 +35,19 @@ paths.outputs.multi_ind_phases = setup_dir(fullfile(paths.outputs.multi_results,
 
 % Initialize variables to store the outputs for all subjects
 all_subj_bin_counts = nan(length(subject_codes), 4); % number of trials per subject assigned to each phase bin (for plot)
-all_subj_accuracy = nan(length(subject_codes), 5); % accuracy for phase bins 90/270 per subject (for plot)
+all_subj_accuracy = nan(length(subject_codes), 5); % accuracy for phase bins per subject (for plot)
 data_for_stats = table();   
 
+switch defaults.phase_condition
+    case '0_180'
+        phaseLabelA = '0°';
+        phaseLabelB = '180°';
+    case '90_270'
+        phaseLabelA = '90°';
+        phaseLabelB = '270°';
+    otherwise
+        error('defaults.phase_condition must be ''0_180'' or ''90_270''.');
+end
 
 %% Loop over all subjects
 
@@ -132,7 +149,7 @@ for s = 1:length(subject_codes)
 
         %% Compute trial-level power to add to output table
 
-        % Get normalized evoked power at 40 Hz at the visual & auditory ROIs per trial 
+        % Get normalized evoked power at the visual & auditory ROIs per trial 
         if strcmp(defaults.normalize, 'baseline')
             avg_time_freq = false;  % don't average over time, to allow for baseline correction
         else % balanced or shuffle
@@ -155,7 +172,11 @@ for s = 1:length(subject_codes)
         nr_trials = length(power_vis_norm.trialinfo); % total number of sorted trials
         power_sources_norm = NaN(nr_trials, 3);
         for j = 1:length(power_sources_norm)
-            power_sources_norm(j,1) = power_vis_norm.trialinfo{j,1}.trialnum; % original trial number
+            if iscell(power_vis_norm.trialinfo)
+                power_sources_norm(j,1) = power_vis_norm.trialinfo{j,1}.trialnum;  % original trial number
+            else
+                power_sources_norm(j,1) = power_vis_norm.trialinfo(j, defaults.trialnum_trialinfo);
+            end
             power_sources_norm(j,2) = power_vis_norm.powspctrm(j); % power at the visual source for this trial
             power_sources_norm(j,3) = power_aud_norm.powspctrm(j); % power at the auditory source for this trial
         end
@@ -204,11 +225,32 @@ for s = 1:length(subject_codes)
         avg_std = mean(std_all);
 
         % Store values for group plot
-        all_subj_accuracy(s,1) = mean(phase_diffs_all_trials_sorted(idx2,2)); % average recall accuracy for bin 90
-        all_subj_accuracy(s,2) = mean(phase_diffs_all_trials_sorted(idx4,2)); % average recall accuracy for bin 270
+        % Choose which opposite phase pair to highlight for this study
+        switch defaults.phase_condition
+            case '0_180'
+                idxA = idx1;
+                idxB = idx3;
+                phaseLabelA = '0°';
+                phaseLabelB = '180°';
+
+            case '90_270'
+                idxA = idx2;
+                idxB = idx4;
+                phaseLabelA = '90°';
+                phaseLabelB = '270°';
+
+            otherwise
+                error('defaults.phase_condition must be ''0_180'' or ''90_270''.');
+        end
+
+        % Store values for group plot
+        all_subj_accuracy(s,1) = mean(phase_diffs_all_trials_sorted(idxA,2), 'omitnan'); % average recall accuracy
+        all_subj_accuracy(s,2) = mean(phase_diffs_all_trials_sorted(idxB,2), 'omitnan');
         all_subj_accuracy(s,3) = avg_std; % permuted standard deviation
-        all_subj_accuracy(s,4) = (all_subj_accuracy(s,1) - mean(phase_diffs_all_trials_sorted(:,2))) / avg_std; % Normalized accuracy for bin 90: Subtract mean memory performance across all trials and divide by mean STD of this subject
-        all_subj_accuracy(s,5) = (all_subj_accuracy(s,2) - mean(phase_diffs_all_trials_sorted(:,2))) / avg_std; % Normalized accuracy for bin 270
+
+        overall_mean_acc = mean(phase_diffs_all_trials_sorted(:,2), 'omitnan');
+        all_subj_accuracy(s,4) = (all_subj_accuracy(s,1) - overall_mean_acc) / avg_std;  % Normalized accuracy for bin: Subtract mean memory performance across all trials and divide by mean STD of this subject
+        all_subj_accuracy(s,5) = (all_subj_accuracy(s,2) - overall_mean_acc) / avg_std;  % Normalized accuracy
 
 
         %% Output table per subject, added to group table
@@ -241,13 +283,13 @@ for s = 1:length(subject_codes)
         source_vis_filt = ft_selectdata(cfg, source_vis_filt);
 
         % Bin 0
-        [ERP_source.aud_0{s,1}, ERP_source.vis_0{s,1}] = compute_ERP_source_bin(phase_diffs_all_trials_sorted, idx1, source_aud_filt, source_vis_filt);
+        [ERP_source.aud_0{s,1}, ERP_source.vis_0{s,1}] = compute_ERP_source_bin(phase_diffs_all_trials_sorted, idx1, source_aud_filt, source_vis_filt, defaults);
         % Bin 90
-        [ERP_source.aud_90{s,1}, ERP_source.vis_90{s,1}] = compute_ERP_source_bin(phase_diffs_all_trials_sorted, idx2, source_aud_filt, source_vis_filt);
+        [ERP_source.aud_90{s,1}, ERP_source.vis_90{s,1}] = compute_ERP_source_bin(phase_diffs_all_trials_sorted, idx2, source_aud_filt, source_vis_filt, defaults);
         % Bin 180
-        [ERP_source.aud_180{s,1}, ERP_source.vis_180{s,1}] = compute_ERP_source_bin(phase_diffs_all_trials_sorted, idx3, source_aud_filt, source_vis_filt);
+        [ERP_source.aud_180{s,1}, ERP_source.vis_180{s,1}] = compute_ERP_source_bin(phase_diffs_all_trials_sorted, idx3, source_aud_filt, source_vis_filt, defaults);
         % Bin 270
-        [ERP_source.aud_270{s,1}, ERP_source.vis_270{s,1}] = compute_ERP_source_bin(phase_diffs_all_trials_sorted, idx4, source_aud_filt, source_vis_filt);
+        [ERP_source.aud_270{s,1}, ERP_source.vis_270{s,1}] = compute_ERP_source_bin(phase_diffs_all_trials_sorted, idx4, source_aud_filt, source_vis_filt, defaults);
 
 
     catch ME
@@ -257,7 +299,7 @@ for s = 1:length(subject_codes)
 end
 
 % Store the table with all data for all subjects, to be used in the analysis notebook
-writetable(data_for_stats, [paths.outputs.multi_results '\data-for-stats' fileExtFull '.csv'])
+writetable(data_for_stats, fullfile(paths.outputs.multi_results, ['data-for-stats' fileExtFull '.csv']))
 
 if ~isempty(subjects_failed)
     fprintf('\n⚠ WARNING: The code failed for the following subjects:\n')
@@ -366,7 +408,7 @@ circ_plot(phase_diff_90','hist',[],30,false,true,'linewidth',4,'color',colors.hi
 ax = gca; ax.FontSize = 16; ax.FontName = 'Arial';
 
 % Save
-saveas(gcf, [paths.outputs.multi_results '\phase-distribution-bins12' fileExtFull '.jpg']);
+saveas(gcf, fullfile(paths.outputs.multi_results, ['phase-distribution-bins12' fileExtFull '.jpg']));
 
 
 %% PLOT 180 and 270
@@ -423,7 +465,7 @@ circ_plot(phase_diff_270','hist',[],30,false,true,'linewidth',4,'color',colors.h
 ax = gca; ax.FontSize = 16; ax.FontName = 'Arial';
 
 % Save
-saveas(gcf, [paths.outputs.multi_results '\phase-distribution-bins34' fileExtFull '.jpg']);
+saveas(gcf, fullfile(paths.outputs.multi_results, ['phase-distribution-bins34' fileExtFull '.jpg']));
 
 
 %% Plot: per-subject counts per bin (0°, 90°, 180°, 270°)
@@ -471,12 +513,12 @@ set(gca, 'FontSize', 14, 'FontName', 'Arial');
 box off; grid off;
 
 % Store
-saveas(gcf, [paths.outputs.multi_results '\trials-per-bin' fileExtFull '.jpg']);
+saveas(gcf, fullfile(paths.outputs.multi_results, ['trials-per-bin' fileExtFull '.jpg']));
 
 
 %% Plot: subject-wise recall accuracy (90° vs 270°)
 
-data = all_subj_accuracy(:,1:2); % use columns 4:5 for normalized recall accuracy
+data = all_subj_accuracy(:,1:2); % raw recall accuracy for selected phase pair. Use columns 4:5 for normalized recall accuracy
 nSubj = size(data,1);
 
 figure('Name','SubjectwiseRecall');
@@ -502,13 +544,13 @@ errorbar(1:2, meanVals, steVals, '-o', ...
 % --- aesthetics ---
 xlim([0.8 2.2]);
 xticks([1 2]);
-xticklabels({'90°', '270°'});
+xticklabels({phaseLabelA, phaseLabelB});
 xlabel('Realigned phase bin');
 ylabel('Average recall accuracy');
 set(gca, 'FontSize', 14, 'FontName', 'Arial');
 box off;
 
 % Store
-saveas(gcf, [paths.outputs.multi_results '\realigned-trial-accuracy' fileExtFull '.jpg']);
+saveas(gcf, fullfile(paths.outputs.multi_results, ['realigned-trial-accuracy-' defaults.phase_condition fileExtFull '.jpg']));
 
 end
