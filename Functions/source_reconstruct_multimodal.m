@@ -62,7 +62,8 @@ for s = 1:length(subjects_to_process)
 
         %% Bandpass-filter the data in case of a gamma-band stimulation frequency
         % TODO (@Danying): what's the approach for theta? with/without bandpass filter and if so, which bandwidth?
-
+        % EM: from the previous papers from Danying, I think the filter is
+        % applied to theta as well and it's 1.5 to 9 Hz. 
         cfg = [];
         cfg.bpfilter = 'yes';
         cfg.bpfreq = defaults.lcmv_bandpass_freqs;
@@ -123,13 +124,13 @@ for s = 1:length(subjects_to_process)
 
         % Aud left
         fil_plot_aud_left = fil_dummy;
-        fil_plot_aud_left.powspctrm(subset_left,1) = transpose(filters_aud_left(sum(grid.inside(1:voxel_table.Voxel_Left)),:));
+        fil_plot_aud_left.powspctrm(subset_left,1) = transpose(filters_aud_left(sum(grid_sl.inside(1:voxel_table.Voxel_Left)),:));
         fil_plot_aud_left.powspctrm(~subset_left,1) = NaN;
         fil_plot_aud_left.powspctrm = smoothdata(fil_plot_aud_left.powspctrm, 'gaussian', 3); % smoothed plot
 
         % Aud right
         fil_plot_aud_right = fil_dummy;
-        fil_plot_aud_right.powspctrm(subset_right,1) = transpose(filters_aud_right(sum(grid.inside(1:voxel_table.Voxel_Right)),:));
+        fil_plot_aud_right.powspctrm(subset_right,1) = transpose(filters_aud_right(sum(grid_sl.inside(1:voxel_table.Voxel_Right)),:));
         fil_plot_aud_right.powspctrm(~subset_right,1) = NaN;
         fil_plot_aud_right.powspctrm = smoothdata(fil_plot_aud_right.powspctrm, 'gaussian', 3); % smoothed plot
 
