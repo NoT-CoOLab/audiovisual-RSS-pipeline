@@ -79,7 +79,14 @@ defaults.lcmv_bandpass_freqs = [(defaults.foi -2.5) (defaults.foi +5)]; % lower 
 defaults.backsort_bandpass_freqs = [(defaults.foi-2.5) (defaults.foi+2.5)]; % lower and upper frequency limits for the bandpass filter to apply before conversion of source-level multimodal data to Hilbert angles
 defaults.baseline = [-1.75 -0.25]; % timeband for baseline correction 
 defaults.normalize = 'baseline'; % Normalization approach for all power and ITPC data: 'baseline', 'shuffle', or 'balanced' (see normalize_output())
-defaults.phase_trial_info = 6; % numeric column index (if trialinfo is numeric matrix) ot char
+defaults.phase_condition = '0_180';   % or '90_270'
+
+% Column indices for variables stored in FieldTrip's trialinfo matrix.
+% If trialinfo were stored as a cell array of structs instead, these
+% values could alternatively be the field names (char).
+defaults.phase_trialinfo = 7; % column containing stimulus phase (e.g., 0 or 180 degrees)
+defaults.beh_trialinfo = 8; % column containing behavioural outcome (e.g., correct=1, incorrect=0)
+defaults.trialnum_trialinfo = 5; % column containing trial number within each block
 
 % Define permutation parameters
 defaults.seed = 0; % default seed for reproducibility (an arbitrary number)
