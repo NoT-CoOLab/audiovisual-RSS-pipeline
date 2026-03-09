@@ -17,11 +17,19 @@ function output = compute_trial_phase_diff(source_aud_angle, source_vis_angle, d
 
 % Select trials for correct or incorrect responses only, as indicated
 cfg = [];
-cfg.trials = find(cell2mat(cellfun(@(x) x.sme == trialcodes.beh.(response) , source_aud_angle.trialinfo, 'UniformOutput', false)));
+if iscell(source_aud_angle.trialinfo)
+    cfg.trials = find(cell2mat(cellfun(@(x) x.sme == trialcodes.beh.(response) , source_aud_angle.trialinfo, 'UniformOutput', false)));
+else
+    cfg.trials = find(source_aud_angle.trialinfo(:,defaults.beh_trialinfo) == trialcodes.beh.(response));
+end
 cfg.latency = defaults.trial_buffered;
 source_aud_angle_subset = ft_selectdata(cfg,source_aud_angle);
 source_vis_angle_subset = ft_selectdata(cfg,source_vis_angle);
-trial_nrs = cell2mat(cellfun(@(x) x.trialnum , source_aud_angle_subset.trialinfo, 'UniformOutput', false)); % The number assigned to each trial
+if iscell(source_aud_angle.trialinfo)
+    trial_nrs = cell2mat(cellfun(@(x) x.trialnum , source_aud_angle_subset.trialinfo, 'UniformOutput', false)); % The number assigned to each trial
+else
+    trial_nrs = source_aud_angle_subset.trialinfo(:,defaults.trialnum_trialinfo); % The number assigned to each trial
+end
 
 % Get angle data
 aud_angles = source_aud_angle_subset.trial;

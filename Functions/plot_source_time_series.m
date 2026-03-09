@@ -97,10 +97,10 @@ if hasVis
 end
 
 % -------- y-lims --------
-Y = [alg_avg(:); arg_avg(:)];
-if hasVis, Y = [Y; vis_avg(:)]; end
+Y = [alg_plot(:); arg_plot(:)];
+if hasVis, Y = [Y; vis_plot(:)]; end
 ymax = max(1e-6, max(abs(Y)));
-usedYLim = ylim([-1.1*ymax 1.1*ymax]);
+usedYLim = [-1.1*ymax 1.1*ymax];
 
 % -------- plot --------
 plot(t, alg_plot , 'b', 'LineWidth',1.2);
