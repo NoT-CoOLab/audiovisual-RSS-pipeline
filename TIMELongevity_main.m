@@ -86,7 +86,8 @@ defaults.phase_condition = '0_180';   % or '90_270'
 % values could alternatively be the field names (char).
 defaults.phase_trialinfo = 7; % column containing stimulus phase (e.g., 0 or 180 degrees)
 defaults.beh_trialinfo = 8; % column containing behavioural outcome (e.g., correct=1, incorrect=0)
-defaults.trialnum_trialinfo = 5; % column containing trial number within each block
+defaults.pair_repetitions = true; % if the experiment has repeated presentations of the same pair
+defaults.pair_trialinfo = 6; % your pair_id column
 
 % Define permutation parameters
 defaults.seed = 0; % default seed for reproducibility (an arbitrary number)

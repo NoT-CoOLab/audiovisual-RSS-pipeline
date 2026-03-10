@@ -53,6 +53,8 @@ end
 
 % To catch any errors
 subjects_failed = [];
+fail_report = struct('subj', {}, 'cond', {}, 'identifier', {}, 'message', {}, 'file', {}, 'line', {}, 'name', {});
+cond = ""; 
 
 for s = 1:length(subject_codes)
 
@@ -68,18 +70,25 @@ for s = 1:length(subject_codes)
         for j = 1:numel(source_ROI_aud_right.trial)
             source_ROI_aud.trial{j} = mean([source_ROI_aud_left.trial{j}; source_ROI_aud_right.trial{j}], 1);
         end
+        
+        defaults_subj = defaults;
+        % If you have trial reps, collapse repeated presentations to one averaged pair-level observation
+        if isfield(defaults,'pair_repetitions') && defaults.pair_repetitions
+            [source_ROI_aud, source_ROI_vis, defaults_subj] = average_repetitions_by_pair(source_ROI_aud, source_ROI_vis, defaults_subj);
+        end
 
         % Bandpass-filter the source level time series data
         cfg = [];
         cfg.bpfilter = 'yes';
-        cfg.bpfreq = defaults.backsort_bandpass_freqs; 
+        cfg.bpfreq = defaults_subj.backsort_bandpass_freqs; 
         cfg.bpfilttype = 'fir'; 
         source_aud_filt = ft_preprocessing(cfg, source_ROI_aud);
         source_vis_filt = ft_preprocessing(cfg, source_ROI_vis);
 
 
         %% Compute true phase difference between visual and auditory sources at trial level
-
+        
+        % TODO: the orthogonalization currently has no effect on the phase-difference computation
         % Optional: Orthogonalize auditory timeseries using Gram Schmidt-correction
         if inputGS == "Yes"
             source_ROI_aud.trial = cellfun(@(v,a) orthogonalizeTimeDomain(v(:).', a(:).'), source_ROI_vis.trial, source_ROI_aud.trial, 'UniformOutput', false);
@@ -92,15 +101,15 @@ for s = 1:length(subject_codes)
         source_vis_angle = ft_preprocessing(cfg, source_vis_filt);
 
         % Compute the true phase difference between the visual and auditory sources, with Rayleigh test
-        phase_diffs_correct = compute_trial_phase_diff(source_aud_angle, source_vis_angle, defaults, trialcodes, 'correct');
-        phase_diffs_incorrect = compute_trial_phase_diff(source_aud_angle, source_vis_angle, defaults, trialcodes, 'incorrect');
+        phase_diffs_correct = compute_trial_phase_diff(source_aud_angle, source_vis_angle, defaults_subj, trialcodes, 'correct');
+        phase_diffs_incorrect = compute_trial_phase_diff(source_aud_angle, source_vis_angle, defaults_subj, trialcodes, 'incorrect');
         phase_diffs_all_trials = [phase_diffs_correct; phase_diffs_incorrect];
 
         % Optional: reject trials that don't pass the Rayleigh test (no significant phase preference)
         % keep only significant trials (FDR-corrected) 
         if inputRay == "Yes"
             phase_diffs_all_trials(:,6) = mafdr(phase_diffs_all_trials(:,5), 'BHFDR', true); % this requires the bioinformatics toolbox
-            phase_diffs_all_trials = phase_diffs_all_trials(phase_diffs_all_trials(:,6) < defaults.alpha, :);
+            phase_diffs_all_trials = phase_diffs_all_trials(phase_diffs_all_trials(:,6) < defaults_subj.alpha, :);
         else
             phase_diffs_all_trials(:,6) = missing;
         end
@@ -150,22 +159,22 @@ for s = 1:length(subject_codes)
         %% Compute trial-level power to add to output table
 
         % Get normalized evoked power at the visual & auditory ROIs per trial 
-        if strcmp(defaults.normalize, 'baseline')
+        if strcmp(defaults_subj.normalize, 'baseline')
             avg_time_freq = false;  % don't average over time, to allow for baseline correction
         else % balanced or shuffle
             avg_time_freq = true; % average over time & freq, else the data has too many dimensions
         end
-        power_vis = compute_power(source_ROI_vis, defaults, false, avg_time_freq);
-        power_aud = compute_power(source_ROI_aud, defaults, false, avg_time_freq);
+        power_vis = compute_power(source_ROI_vis, defaults_subj, false, avg_time_freq);
+        power_aud = compute_power(source_ROI_aud, defaults_subj, false, avg_time_freq);
 
         % Normalize by the method chosen
-        power_vis_norm = normalize_output(source_ROI_vis, power_vis, defaults, defaults.normalize);
-        power_aud_norm = normalize_output(source_ROI_aud, power_aud, defaults, defaults.normalize);
+        power_vis_norm = normalize_output(source_ROI_vis, power_vis, defaults_subj, defaults_subj.normalize);
+        power_aud_norm = normalize_output(source_ROI_aud, power_aud, defaults_subj, defaults_subj.normalize);
 
         % Average across time & frequency, if baseline normalization was chosen
         if avg_time_freq == false
-            power_vis_norm = average_time_freq(power_vis_norm, defaults);
-            power_aud_norm = average_time_freq(power_aud_norm, defaults);
+            power_vis_norm = average_time_freq(power_vis_norm, defaults_subj);
+            power_aud_norm = average_time_freq(power_aud_norm, defaults_subj);
         end
 
         % Match trial numbers to power values (in case of any missing trials)
@@ -175,7 +184,7 @@ for s = 1:length(subject_codes)
             if iscell(power_vis_norm.trialinfo)
                 power_sources_norm(j,1) = power_vis_norm.trialinfo{j,1}.trialnum;  % original trial number
             else
-                power_sources_norm(j,1) = power_vis_norm.trialinfo(j, defaults.trialnum_trialinfo);
+                power_sources_norm(j,1) = power_vis_norm.trialinfo(j, defaults_subj.pair_trialinfo);
             end
             power_sources_norm(j,2) = power_vis_norm.powspctrm(j); % power at the visual source for this trial
             power_sources_norm(j,3) = power_aud_norm.powspctrm(j); % power at the auditory source for this trial
@@ -200,9 +209,9 @@ for s = 1:length(subject_codes)
         %% Compute permuted standard deviation of recall accuracy
 
         % Calculate standard deviation of the 4 phase bins, with trials in shuffled order
-        nperm = defaults.nperm_beh_std;
+        nperm = defaults_subj.nperm_beh_std;
         std_all = zeros(nperm,1);
-        rng(defaults.seed); % use a seed for replicability, and same random order for all subjects
+        rng(defaults_subj.seed); % use a seed for replicability, and same random order for all subjects
         for j = 1:nperm
             newbin = randsample(1:nr_trials, nr_trials); 
             newidx1 = idx1;
@@ -226,7 +235,7 @@ for s = 1:length(subject_codes)
 
         % Store values for group plot
         % Choose which opposite phase pair to highlight for this study
-        switch defaults.phase_condition
+        switch defaults_subj.phase_condition
             case '0_180'
                 idxA = idx1;
                 idxB = idx3;
@@ -278,23 +287,41 @@ for s = 1:length(subject_codes)
 
         % Time of interest
         cfg = [];
-        cfg.latency = defaults.trial_buffered;
+        cfg.latency = defaults_subj.trial_buffered;
         source_aud_filt = ft_selectdata(cfg, source_aud_filt);
         source_vis_filt = ft_selectdata(cfg, source_vis_filt);
 
         % Bin 0
-        [ERP_source.aud_0{s,1}, ERP_source.vis_0{s,1}] = compute_ERP_source_bin(phase_diffs_all_trials_sorted, idx1, source_aud_filt, source_vis_filt, defaults);
+        [ERP_source.aud_0{s,1}, ERP_source.vis_0{s,1}] = compute_ERP_source_bin(phase_diffs_all_trials_sorted, idx1, source_aud_filt, source_vis_filt, defaults_subj);
         % Bin 90
-        [ERP_source.aud_90{s,1}, ERP_source.vis_90{s,1}] = compute_ERP_source_bin(phase_diffs_all_trials_sorted, idx2, source_aud_filt, source_vis_filt, defaults);
+        [ERP_source.aud_90{s,1}, ERP_source.vis_90{s,1}] = compute_ERP_source_bin(phase_diffs_all_trials_sorted, idx2, source_aud_filt, source_vis_filt, defaults_subj);
         % Bin 180
-        [ERP_source.aud_180{s,1}, ERP_source.vis_180{s,1}] = compute_ERP_source_bin(phase_diffs_all_trials_sorted, idx3, source_aud_filt, source_vis_filt, defaults);
+        [ERP_source.aud_180{s,1}, ERP_source.vis_180{s,1}] = compute_ERP_source_bin(phase_diffs_all_trials_sorted, idx3, source_aud_filt, source_vis_filt, defaults_subj);
         % Bin 270
-        [ERP_source.aud_270{s,1}, ERP_source.vis_270{s,1}] = compute_ERP_source_bin(phase_diffs_all_trials_sorted, idx4, source_aud_filt, source_vis_filt, defaults);
+        [ERP_source.aud_270{s,1}, ERP_source.vis_270{s,1}] = compute_ERP_source_bin(phase_diffs_all_trials_sorted, idx4, source_aud_filt, source_vis_filt, defaults_subj);
 
 
     catch ME
         subjects_failed = [subjects_failed string(subj_code)];
-        fprintf('\n❌ Subj %s failed: %s\n', subj_code, ME.message);
+        fprintf('\n❌ %s failed: %s\n', subj_code, ME.message);
+
+        % best available location info
+        file = ""; line = NaN; name = "";
+        if ~isempty(ME.stack)
+            file = string(ME.stack(1).file);
+            line = ME.stack(1).line;
+            name = string(ME.stack(1).name);
+        end
+
+        % store full report row
+        fail_report(end+1) = struct( ...
+            'subj',       string(subj_code), ...
+            'cond',       string(cond), ...
+            'identifier', string(ME.identifier), ...
+            'message',    string(ME.message), ...
+            'file',       file, ...
+            'line',       line, ...
+            'name',       name );
     end
 end
 
@@ -303,10 +330,17 @@ writetable(data_for_stats, fullfile(paths.outputs.multi_results, ['data-for-stat
 
 if ~isempty(subjects_failed)
     fprintf('\n⚠ WARNING: The code failed for the following subjects:\n')
-    for s = subjects_failed
-        fprintf('\nSubj %s\n', s);
+    for k = 1:numel(fail_report)
+        r = fail_report(k);
+        fprintf('\n %s | cond=%s\n', r.subj, r.cond);
+        if strlength(r.identifier) > 0
+            fprintf('  error id: %s\n', r.identifier);
+        end
+        fprintf('  msg: %s\n', r.message);
+        if strlength(r.file) > 0
+            fprintf('  at: line %d in %s\n', r.line, r.name);
+        end
     end
-    return % abort here if anything did not work for at least one subject
 else
     fprintf('\n✅ All selected subjects processed successfully\n')
 end
@@ -516,7 +550,7 @@ box off; grid off;
 saveas(gcf, fullfile(paths.outputs.multi_results, ['trials-per-bin' fileExtFull '.jpg']));
 
 
-%% Plot: subject-wise recall accuracy (90° vs 270°)
+%% Plot: subject-wise recall accuracy 
 
 data = all_subj_accuracy(:,1:2); % raw recall accuracy for selected phase pair. Use columns 4:5 for normalized recall accuracy
 nSubj = size(data,1);
@@ -551,6 +585,6 @@ set(gca, 'FontSize', 14, 'FontName', 'Arial');
 box off;
 
 % Store
-saveas(gcf, fullfile(paths.outputs.multi_results, ['realigned-trial-accuracy-' defaults.phase_condition fileExtFull '.jpg']));
+saveas(gcf, fullfile(paths.outputs.multi_results, ['realigned-trial-accuracy-' defaults_subj.phase_condition fileExtFull '.jpg']));
 
 end
