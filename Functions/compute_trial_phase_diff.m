@@ -28,7 +28,7 @@ source_vis_angle_subset = ft_selectdata(cfg,source_vis_angle);
 if iscell(source_aud_angle.trialinfo)
     trial_nrs = cell2mat(cellfun(@(x) x.trialnum , source_aud_angle_subset.trialinfo, 'UniformOutput', false)); % The number assigned to each trial
 else
-    trial_nrs = source_aud_angle_subset.trialinfo(:,defaults.trialnum_trialinfo); % The number assigned to each trial
+    trial_nrs = source_aud_angle_subset.trialinfo(:,defaults.pair_trialinfo); % The number assigned to each trial
 end
 
 % Get angle data
