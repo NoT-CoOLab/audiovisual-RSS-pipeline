@@ -1,4 +1,4 @@
-    function qc_headmodel_p1(paths, subj_code, preproc_data, defaults, elec_ft, grid, grid_sourcemodel, vol_cm)
+    function qc_headmodel_p1(paths, subj_code, preproc_data, defaults, elec_ft, leadfield, grid_sourcemodel, vol)
     % Quick P1 sanity check after electrode alignment.
     %
     % This helper is meant as a *sanity check* after the manual electrodes realignment.
@@ -52,7 +52,6 @@
     close(fig);
     
     %% LCMV source reconstruction around P1 (sanity check)
-    leadfield = grid; % I find it confusing otherwise
 
     cfg = [];
     cfg.latency = [-0.2 0.2];
@@ -75,7 +74,7 @@
     cfg = [];
     cfg.method              = 'lcmv';
     cfg.sourcemodel         = leadfield; % leadfield created from create_subject_headmodels
-    cfg.headmodel           = vol_cm;
+    cfg.headmodel           = vol;
     cfg.elec                = elec_ft;
     cfg.channel             = tl_cov.label;
     cfg.lcmv.keepfilter     = 'yes';
@@ -196,7 +195,7 @@
     cfg.numdipoles = 1;
     cfg.gridsearch = 'yes';
     cfg.sourcemodel = grid_sourcemodel;
-    cfg.headmodel  = vol_cm;
+    cfg.headmodel  = vol;
     cfg.elec       = elec_ft;
     cfg.channel    = tl_p1.label;
     dip = ft_dipolefitting(cfg, tl_p1);
@@ -204,7 +203,7 @@
     % plot dipole + electrodes + head surface
     try
         fig = figure;
-        ft_plot_vol(vol_cm, 'facecolor', 'none'); hold on;
+        ft_plot_vol(vol, 'facecolor', 'none'); hold on;
         ft_plot_sens(elec_ft, 'style', 'k.');
         ft_plot_dipole(dip.dip.pos, dip.dip.mom, 'color', 'r');
         view([0 0 1]); camlight;

@@ -7,7 +7,7 @@ function source_reconstruct_multimodal(paths, filenames, defaults, exceptions, v
 %
 % Inputs:
 %   paths (struct): Study-specific paths, including .fieldtrip.headmodel, .data.derivative
-%   filenames (struct): Study-specific filenames, including .elec_aligned, .leadfield, .leasfield_sl, .multi.preproc, .multi.source_ROIs
+%   filenames (struct): Study-specific filenames, including .elec_aligned, .leadfield, .leadfield_scd, .multi.preproc, .multi.source_ROIs
 %   defaults (struct): Default project parameters including .foi, .lcmv_bandpass_freqs, .lay, .vol
 %   exceptions (struct): Study-specific exceptions, including .digitize
 %   voxel_table (table): Output of extract_unimodal_group_peak_voxels()
@@ -45,8 +45,8 @@ for s = 1:length(subjects_to_process)
 
         % Load outputs from source_reconstruct_unimodal()
         load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.elec_aligned]), 'elec_ft');
-        load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield]), 'grid');
-        load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield_sl]), 'grid_sl');
+        load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield]), 'leadfield');
+        load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield_scd]), 'leadfield_scd');
 
         % Load preprocessed data for multimodal encoding
         preproc_data = load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.multi.preproc])); % filenames.multi.preproc must refer to encoding data only!
@@ -87,31 +87,31 @@ for s = 1:length(subjects_to_process)
 
         % Beamformer - left hemisphere
         subset_left = defaults.lay.pos(1:nr_channels,1)<=0;
-        [source_trials_aud_left, filters_aud_left] = beamformer(scd, scd_fil, elec_ft, grid_sl, defaults.vol.vol, subset_left);
+        [source_trials_aud_left, filters_aud_left] = beamformer(scd, scd_fil, elec_ft, leadfield_scd, defaults.vol.vol, subset_left);
 
         % Beamformer - right hemisphere
         subset_right = defaults.lay.pos(1:nr_channels,1)>=0;
-        [source_trials_aud_right, filters_aud_right] = beamformer(scd, scd_fil, elec_ft, grid_sl, defaults.vol.vol, subset_right);
+        [source_trials_aud_right, filters_aud_right] = beamformer(scd, scd_fil, elec_ft, leadfield_scd, leadfield_scd.vol.vol, subset_right);
 
         % Get reconstructed multimodal time-series data at the left aud ROI voxel
         cfg = [];
-        cfg.channel = sum(grid_sl.inside(1:voxel_table.Voxel_Left)); % previously identified group level peak voxel (aud left)
+        cfg.channel = sum(leadfield_scd.inside(1:voxel_table.Voxel_Left)); % previously identified group level peak voxel (aud left)
         source_ROI_aud_left = ft_selectdata(cfg, source_trials_aud_left);
 
         % Get reconstructed multimodal time-series data at the right aud ROI voxel
         cfg = [];
-        cfg.channel = sum(grid_sl.inside(1:voxel_table.Voxel_Right)); 
+        cfg.channel = sum(leadfield_scd.inside(1:voxel_table.Voxel_Right)); 
         source_ROI_aud_right = ft_selectdata(cfg, source_trials_aud_right); % previously identified group level peak voxel (aud right)
 
 
         %% Reconstruct data at visual ROI
 
         % Beamformer - both hemispheres together
-        [source_trials_vis, filters_vis] = beamformer(preproc_data, preproc_data_fil, elec_ft, grid, defaults.vol.vol, []);
+        [source_trials_vis, filters_vis] = beamformer(preproc_data, preproc_data_fil, elec_ft, leadfield, defaults.vol.vol, []);
     
         % Get reconstructed multimodal time-series data at the visual ROI voxel
         cfg = [];
-        cfg.channel = sum(grid.inside(1:voxel_table.Voxel_Visual)); 
+        cfg.channel = sum(leadfield.inside(1:voxel_table.Voxel_Visual)); 
         source_ROI_vis = ft_selectdata(cfg, source_trials_vis); % previously identified group level peak voxel (aud right)
 
 
@@ -127,19 +127,19 @@ for s = 1:length(subjects_to_process)
 
         % Aud left
         fil_plot_aud_left = fil_dummy;
-        fil_plot_aud_left.powspctrm(subset_left,1) = transpose(filters_aud_left(sum(grid_sl.inside(1:voxel_table.Voxel_Left)),:));
+        fil_plot_aud_left.powspctrm(subset_left,1) = transpose(filters_aud_left(sum(leadfield_scd.inside(1:voxel_table.Voxel_Left)),:));
         fil_plot_aud_left.powspctrm(~subset_left,1) = NaN;
         fil_plot_aud_left.powspctrm = smoothdata(fil_plot_aud_left.powspctrm, 'gaussian', 3); % smoothed plot
 
         % Aud right
         fil_plot_aud_right = fil_dummy;
-        fil_plot_aud_right.powspctrm(subset_right,1) = transpose(filters_aud_right(sum(grid_sl.inside(1:voxel_table.Voxel_Right)),:));
+        fil_plot_aud_right.powspctrm(subset_right,1) = transpose(filters_aud_right(sum(leadfield_scd.inside(1:voxel_table.Voxel_Right)),:));
         fil_plot_aud_right.powspctrm(~subset_right,1) = NaN;
         fil_plot_aud_right.powspctrm = smoothdata(fil_plot_aud_right.powspctrm, 'gaussian', 3); % smoothed plot
 
         % Visual
         fil_plot_vis = fil_dummy;
-        fil_plot_vis.powspctrm = transpose(filters_vis(sum(grid.inside(1:voxel_table.Voxel_Visual)),:));
+        fil_plot_vis.powspctrm = transpose(filters_vis(sum(leadfield.inside(1:voxel_table.Voxel_Visual)),:));
         fil_plot_vis.powspctrm = smoothdata(fil_plot_vis.powspctrm, 'gaussian', 3); % smoothed plot
 
         % Plot configuration (same for all)

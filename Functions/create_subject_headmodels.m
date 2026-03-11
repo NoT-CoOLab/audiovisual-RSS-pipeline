@@ -16,7 +16,7 @@ function create_subject_headmodels(paths, filenames, defaults, exceptions, trial
 %
 % Outputs (saved to disk):
 %   elec_ft (struct): Each subject's electrode structure aligned to the headmodel
-%   grid (struct): Each subject's leadfield used for source reconstruction
+%   leadfield (struct): Each subject's leadfield used for source reconstruction
 
 
 %% Prepare default Fieldtrip variables
@@ -133,17 +133,12 @@ for s = 1:length(subjects_to_process)
 
     %% Prepare the subject-specific grid used for source reconstruction
 
-    % Convert BEM and elec structure to cm to match default gridpoints
-    % TODO: Change to mm
-    vol_cm = ft_convert_units(defaults.vol.vol,'cm');
-    elec_ft = ft_convert_units(elec_ft,'cm'); 
-
     % Define the gridpoints
     cfg              = [];
-    cfg.xgrid   = defaults.grid.grid.xgrid; % -7 : 1 : 7;
-    cfg.ygrid   = defaults.grid.grid.ygrid; % -10 : 1 : 7;
-    cfg.zgrid   = defaults.grid.grid.zgrid; % -6 : 1 : 8;
-    cfg.headmodel    = vol_cm;
+    cfg.xgrid   = defaults.grid.xgrid; 
+    cfg.ygrid   = defaults.grid.ygrid; 
+    cfg.zgrid   = defaults.grid.zgrid; 
+    cfg.headmodel    = defaults.vol.vol;
     cfg.elec         = elec_ft;
     grid_sourcemodel = ft_prepare_sourcemodel(cfg);
 
@@ -151,23 +146,24 @@ for s = 1:length(subjects_to_process)
     % Optional: visualize modeled gridpoints inside the brain
     % figure;
     % ft_plot_mesh(grid_sourcemodel.pos(grid_sourcemodel.inside,:))
-    % ft_plot_mesh(vol_cm.bnd(1), 'facecolor',[0.2 0.2 0.2], 'facealpha', 0.3, 'edgecolor', [1 1 1], 'edgealpha', 0.05);
-    % ft_plot_mesh(vol_cm.bnd(2),'edgecolor','none','facealpha',0.4);
-    % ft_plot_mesh(vol_cm.bnd(3),'edgecolor','none','facecolor',[0.4 0.6 0.4],'facealpha',0.6);
+    % ft_plot_mesh(defaults.vol.vol.bnd(1), 'facecolor',[0.2 0.2 0.2], 'facealpha', 0.3, 'edgecolor', [1 1 1], 'edgealpha', 0.05);
+    % ft_plot_mesh(defaults.vol.vol.bnd(2),'edgecolor','none','facealpha',0.4);
+    % ft_plot_mesh(defaults.vol.vol.bnd(3),'edgecolor','none','facecolor',[0.4 0.6 0.4],'facealpha',0.6);
 
 
     %% Prepare the leadfield
+
     cfg              = [];
     cfg.sourcemodel  = grid_sourcemodel; 
-    cfg.headmodel    = vol_cm;
+    cfg.headmodel    = defaults.vol.vol;
     cfg.elec         = elec_ft;
     cfg.channel      = preproc_data.label;  % explicit, to lock ordering
-    grid             = ft_prepare_leadfield(cfg, preproc_data); 
+    leadfield             = ft_prepare_leadfield(cfg, preproc_data); 
 
 
     %% Save subject-specific variables
     save(fullfile(paths_subj.derivative.eeg, [subj_code filenames.elec_aligned]), 'elec_ft') 
-    save(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield]), 'grid')
+    save(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield]), 'leadfield')
 
     fprintf('\n✅ %s processed successfully.\n', subj_code)
     
@@ -181,7 +177,7 @@ for s = 1:length(subjects_to_process)
 %         cfg.trials = find(cell2mat(cellfun(@(x) isequal(x.condition, trialcodes.uni.vis), preproc_data.trialinfo, 'UniformOutput', false))); % select visual
 %         preproc_data = ft_selectdata(cfg, preproc_data);
 %     end
-%     qc_headmodel_p1(paths, subj_code, preproc_data, defaults, elec_ft, grid, grid_sourcemodel, vol_cm);
+%     qc_headmodel_p1(paths, subj_code, preproc_data, defaults, elec_ft, leadfield, grid_sourcemodel, defaults.vol.vol);
     
     catch ME
         subjects_failed = [subjects_failed string(subj_code)];

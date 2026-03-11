@@ -22,11 +22,11 @@ for s = 1:length(subject_codes)
     subj_code = subject_codes{s};
     paths_subj.derivative.eeg = fullfile(paths.data.derivative, subj_code, 'eeg');
 
-    % Load the first participant's grid as an example, needed for the group plots
+    % Load the first participant's leadfield as an example, needed for the group plots
     % They should all contain the same .inside and .pos; using this instead of the Fieldtrip default handles exceptions, e.g.
     % points marked as 'outside' for all participants but not in the default
     if s == 1
-        load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield]), 'grid');
+        load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield]), 'leadfield');
     end
 
     % Load auditory if not an exception
@@ -70,8 +70,8 @@ GA_source_power_vis = ft_freqgrandaverage(cfg,group_power_source_vis{:}); % 1 po
 GA_source_power_aud = ft_freqgrandaverage(cfg,group_power_source_aud{:});
 
 % Prepare data structures for plots
-[data_for_voxel_plot_power_vis, data_for_mri_plot_power_vis] = prepare_source_plots(GA_source_power_vis, defaults, grid);
-[data_for_voxel_plot_power_aud, data_for_mri_plot_power_aud] = prepare_source_plots(GA_source_power_aud, defaults, grid);
+[data_for_voxel_plot_power_vis, data_for_mri_plot_power_vis] = prepare_source_plots(GA_source_power_vis, defaults, leadfield);
+[data_for_voxel_plot_power_aud, data_for_mri_plot_power_aud] = prepare_source_plots(GA_source_power_aud, defaults, leadfield);
 
 % Plot: Group peak activity on MRI, unimodal visual
 plot_peak_voxel(data_for_mri_plot_power_vis, defaults);
@@ -87,17 +87,17 @@ saveas(gcf, fullfile(paths.outputs.uni, 'aud', 'uni-aud_power_group-mri.jpg'));
 
 % Plot: Group peak voxel, auditory left hemisphere
 data_for_voxel_plot_power_aud_left = data_for_voxel_plot_power_aud;
-data_for_voxel_plot_power_aud_left.powspctrm                    = nan(size(grid.pos,1),1);  
+data_for_voxel_plot_power_aud_left.powspctrm                    = nan(size(leadfield.pos,1),1);  
 data_for_voxel_plot_power_aud_left.powspctrm(data_for_voxel_plot_power_aud.inside & data_for_voxel_plot_power_aud.pos(:,1)<=0) = ...
-    GA_source_power_aud.powspctrm(grid.pos(grid.inside)<=0);
+    GA_source_power_aud.powspctrm(leadfield.pos(leadfield.inside)<=0);
 plot_peak_voxel(data_for_voxel_plot_power_aud_left, defaults);
 saveas(gcf, fullfile(paths.outputs.uni, 'aud',  'uni-aud-left_group-peak-voxel.jpg'));
 
 % Plot: Group peak voxel, auditory right hemisphere
 data_for_voxel_plot_power_aud_right = data_for_voxel_plot_power_aud;
-data_for_voxel_plot_power_aud_right.powspctrm                    = nan(size(grid.pos,1),1);  
+data_for_voxel_plot_power_aud_right.powspctrm                    = nan(size(leadfield.pos,1),1);  
 data_for_voxel_plot_power_aud_right.powspctrm(data_for_voxel_plot_power_aud.inside & data_for_voxel_plot_power_aud.pos(:,1)>=0) = ...
-    GA_source_power_aud.powspctrm(grid.pos(grid.inside)>=0);
+    GA_source_power_aud.powspctrm(leadfield.pos(leadfield.inside)>=0);
 plot_peak_voxel(data_for_voxel_plot_power_aud_right, defaults);
 saveas(gcf, fullfile(paths.outputs.uni, 'aud', 'uni-aud-right_group-peak-voxel.jpg'));
 
@@ -127,8 +127,8 @@ GA_source_itpc_vis = ft_freqgrandaverage(cfg,group_itpc_source_vis{:});
 GA_source_itpc_aud = ft_freqgrandaverage(cfg,group_itpc_source_aud{:});
 
 % Prepare data structures for plots
-[data_for_voxel_plot_itpc_vis, data_for_mri_plot_itpc_vis] = prepare_source_plots(GA_source_itpc_vis, defaults, grid);
-[data_for_voxel_plot_itpc_aud, data_for_mri_plot_itpc_aud] = prepare_source_plots(GA_source_itpc_aud, defaults, grid);
+[data_for_voxel_plot_itpc_vis, data_for_mri_plot_itpc_vis] = prepare_source_plots(GA_source_itpc_vis, defaults, leadfield);
+[data_for_voxel_plot_itpc_aud, data_for_mri_plot_itpc_aud] = prepare_source_plots(GA_source_itpc_aud, defaults, leadfield);
 
 % Plot: Group peak activity on MRI, unimodal visual
 plot_peak_voxel(data_for_mri_plot_itpc_vis, defaults);
@@ -144,17 +144,17 @@ saveas(gcf, fullfile(paths.outputs.uni, 'aud', 'uni-aud_itpc_group-mri.jpg'));
 
 % Plot: Group peak voxel, auditory left hemisphere
 data_for_voxel_plot_itpc_aud_left = data_for_voxel_plot_itpc_aud;
-data_for_voxel_plot_itpc_aud_left.itpc                    = nan(size(grid.pos,1),1);  
+data_for_voxel_plot_itpc_aud_left.itpc                    = nan(size(leadfield.pos,1),1);  
 data_for_voxel_plot_itpc_aud_left.itpc(data_for_voxel_plot_itpc_aud.inside & data_for_voxel_plot_itpc_aud.pos(:,1)<=0) = ...
-    GA_source_itpc_aud.itpc(grid.pos(grid.inside)<=0);
+    GA_source_itpc_aud.itpc(leadfield.pos(leadfield.inside)<=0);
 plot_peak_voxel(data_for_voxel_plot_itpc_aud_left, defaults);
 saveas(gcf, fullfile(paths.outputs.uni, 'aud',  'uni-aud-left_group-peak-voxel-itpc.jpg'));
 
 % Plot: Group peak voxel, auditory right hemisphere
 data_for_voxel_plot_itpc_aud_right = data_for_voxel_plot_itpc_aud;
-data_for_voxel_plot_itpc_aud_right.itpc                    = nan(size(grid.pos,1),1);  
+data_for_voxel_plot_itpc_aud_right.itpc                    = nan(size(leadfield.pos,1),1);  
 data_for_voxel_plot_itpc_aud_right.itpc(data_for_voxel_plot_itpc_aud.inside & data_for_voxel_plot_itpc_aud.pos(:,1)>=0) = ...
-    GA_source_itpc_aud.itpc(grid.pos(grid.inside)>=0);
+    GA_source_itpc_aud.itpc(leadfield.pos(leadfield.inside)>=0);
 plot_peak_voxel(data_for_voxel_plot_itpc_aud_right, defaults);
 saveas(gcf, fullfile(paths.outputs.uni, 'aud', 'uni-aud-right_group-peak-voxel-itpc.jpg'));
 

@@ -14,7 +14,7 @@ function source_reconstruct_unimodal(paths, filenames, defaults, exceptions, tri
 %                      to be processed. If empty, defaults to the fieldnames of trialcodes.uni
 %
 % Outputs (saved to disk):
-%   grid_sl (struct): The leadfield grid from create_subject_headmodels() but Laplacian-transformed
+%   leadfield_scd (struct): The leadfield from create_subject_headmodels() but Laplacian-transformed
 %   (cond)_power_source_norm (struct): Normalized evoked power at source level for a given unimodal condition
 %   (cond)_itpc_source_norm (struct): Normalized ITPC at source level for a given unimodal condition
 
@@ -60,7 +60,7 @@ for s = 1:length(subjects_to_process)
         end
 
         load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.elec_aligned]), 'elec_ft');
-        load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield]), 'grid');
+        load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield]), 'leadfield');
 
 
         %% Loop through selected unimodal conditions
@@ -122,14 +122,14 @@ for s = 1:length(subjects_to_process)
                 % Check if this step was already done
                 scd_file     = fullfile(paths_subj.derivative.eeg, [subj_code '_aud_scd.mat']);
                 scd_fil_file     = fullfile(paths_subj.derivative.eeg, [subj_code '_aud_scd_fil.mat']);
-                grid_file    = fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield_sl '.mat']);
+                leadfield_file    = fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield_scd '.mat']);
                 elec_file    = fullfile(paths_subj.derivative.eeg, [subj_code '_aud_elec_scd.mat']);
 
-                if exist(scd_file,'file') && exist(scd_fil_file,'file') && exist(grid_file,'file') && exist(elec_file,'file')
+                if exist(scd_file,'file') && exist(scd_fil_file,'file') && exist(leadfield_file,'file') && exist(elec_file,'file')
 
                     load(scd_file,  'scd');
                     load(scd_fil_file,  'scd_fil');
-                    load(grid_file, 'grid_sl');
+                    load(leadfield_file, 'leadfield_scd');
                     load(elec_file, 'elec_scd');
 
                     fprintf('Loaded cached SCD aud files\n');
@@ -146,13 +146,13 @@ for s = 1:length(subjects_to_process)
                     scd_fil.elec.elecpos = scd_fil.elec.chanpos;
 
                     % Laplacian transformation of the source leadfields
-                    grid_sl = grid;
-                    [grid_sl.leadfield, elec_scd] = lf_apply_scd(grid, scd.elec, elec_ft);
+                    leadfield_scd = leadfield;
+                    [leadfield_scd.leadfield, elec_scd] = lf_apply_scd(leadfield, scd.elec, elec_ft);
                     scd = rmfield(scd, 'elec'); % will be set in beamformer()
                     scd_fil = rmfield(scd_fil, 'elec');
 
                     % Save
-                    save(grid_file, 'grid_sl', '-v7.3');
+                    save(leadfield_file, 'leadfield_scd', '-v7.3');
                     save(scd_file,  'scd', '-v7.3');
                     save(scd_fil_file,  'scd_fil', '-v7.3');
                     save(elec_file, 'elec_scd', '-v7.3');
@@ -214,13 +214,13 @@ for s = 1:length(subjects_to_process)
                 data_for_lcmv = scd; % the scd-transformed data
                 data_fil_for_lcmv = scd_fil; % the fitlered, scd-transformed data
                 elec_for_lcmv = elec_scd; % the matching elec struct
-                grid_for_lcmv = grid_sl; % the laplacian-transformed leadfield
+                leadfield_for_lcmv = leadfield_scd; % the laplacian-transformed leadfield
     
             else
                 data_for_lcmv = preproc_data_cond; % the data without scd-transformation
                 data_fil_for_lcmv = preproc_data_cond_fil; % the filtered data without scd-transformation
                 elec_for_lcmv = elec_ft; % unmodified elec struct
-                grid_for_lcmv = grid; % not LCD-transformed
+                leadfield_for_lcmv = leadfield; % not LCD-transformed
             end
 
     
@@ -228,7 +228,7 @@ for s = 1:length(subjects_to_process)
     
             % Estimate time series at source level using a beamformer
             % (Using default vol structure -> it's the same for all subjects, as it accompanies the default MRI)
-            [source_trials, ~] = beamformer(data_for_lcmv, data_fil_for_lcmv, elec_for_lcmv, grid_for_lcmv, defaults.vol.vol, []);
+            [source_trials, ~] = beamformer(data_for_lcmv, data_fil_for_lcmv, elec_for_lcmv, leadfield_for_lcmv, defaults.vol.vol, []);
 
             % Compute power at source level 
             if strcmp(defaults.normalize, 'baseline')
@@ -278,7 +278,7 @@ for s = 1:length(subjects_to_process)
                 %% Plot: whole brain - itpc
 
                 % Prepare data for plots
-                [~, data_for_mri_plot_itpc] = prepare_source_plots(itpc_source_norm, defaults, grid_for_lcmv);
+                [~, data_for_mri_plot_itpc] = prepare_source_plots(itpc_source_norm, defaults, leadfield_for_lcmv);
 
                 % Plot
                 plot_peak_voxel(data_for_mri_plot_itpc, defaults);
@@ -289,7 +289,7 @@ for s = 1:length(subjects_to_process)
                 %% Plot: whole brain - power
 
                 % Prepare data for plots
-                [data_for_voxel_plot, data_for_mri_plot] = prepare_source_plots(power_source_norm, defaults, grid_for_lcmv);
+                [data_for_voxel_plot, data_for_mri_plot] = prepare_source_plots(power_source_norm, defaults, leadfield_for_lcmv);
 
                 % Plot
                 plot_peak_voxel(data_for_mri_plot, defaults);
@@ -305,15 +305,15 @@ for s = 1:length(subjects_to_process)
                 if strcmp(cond, 'aud')
                     % left hemisphere only (x <= 0)
                     source_left = data_for_voxel_plot;
-                    source_left.powspctrm = nan(size(grid_for_lcmv.pos,1),1,'single');
-                    source_left.powspctrm(grid_for_lcmv.inside & grid_for_lcmv.pos(:,1)<=0) = ...
-                        power_source_norm.powspctrm(grid_for_lcmv.pos(grid_for_lcmv.inside,1)<=0);
+                    source_left.powspctrm = nan(size(leadfield_for_lcmv.pos,1),1,'single');
+                    source_left.powspctrm(leadfield_for_lcmv.inside & leadfield_for_lcmv.pos(:,1)<=0) = ...
+                        power_source_norm.powspctrm(leadfield_for_lcmv.pos(leadfield_for_lcmv.inside,1)<=0);
                 
                     % right hemisphere only (x >= 0)
                     source_right = data_for_voxel_plot;
-                    source_right.powspctrm = nan(size(grid_for_lcmv.pos,1),1,'single');
-                    source_right.powspctrm(grid_for_lcmv.inside & grid_for_lcmv.pos(:,1)>=0) = ...
-                        power_source_norm.powspctrm(grid_for_lcmv.pos(grid_for_lcmv.inside,1)>=0);
+                    source_right.powspctrm = nan(size(leadfield_for_lcmv.pos,1),1,'single');
+                    source_right.powspctrm(leadfield_for_lcmv.inside & leadfield_for_lcmv.pos(:,1)>=0) = ...
+                        power_source_norm.powspctrm(leadfield_for_lcmv.pos(leadfield_for_lcmv.inside,1)>=0);
 
                     data_to_plot.aud_left = source_left;
                     data_to_plot.aud_right = source_right;

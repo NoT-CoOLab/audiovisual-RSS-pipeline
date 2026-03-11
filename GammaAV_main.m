@@ -55,9 +55,13 @@ addpath(paths.circstats)
 % Load default Fieldtrip variables
 defaults.mri = load(fullfile(paths.fieldtrip.headmodel, 'standard_mri'), 'mri'); % MRI template, in mm
 defaults.vol = load(fullfile(paths.fieldtrip.headmodel, 'standard_bem'), 'vol'); % boundary element model, in mm
-defaults.grid = load(fullfile(paths.project_folder, 'template','grid.mat'));
 cfg = []; cfg.layout='biosemi128'; defaults.lay = ft_prepare_layout(cfg, []); clearvars cfg;
 defaults.atlas = ft_read_atlas(fullfile(paths.project_folder,'template','ROI_MNI_V4.nii'), 'format', 'aal', 'labelfile', fullfile(paths.project_folder,'template','ROI_MNI_V4.txt'));
+
+% Define gridpoints for the sourcemodel in mm
+defaults.grid.xgrid = -70 : 10 : 70;
+defaults.grid.ygrid = -100 : 10 : 70;
+defaults.grid.zgrid = -60 : 10 : 80;
 
 % Define fiducials as MRI coordinates
 % Note: use ft_sourceplot([], defaults.mri.mri) to check the positions yourself (click on the fiducial points)
@@ -97,8 +101,8 @@ filenames.uni.source_itpc = '_itpc-source-norm'; % output of source_reconstruct_
 filenames.multi.preproc = '_multimodal-encoding_preprocessed'; % this assumes a file with only encoding data, not encoding + recall
 filenames.multi.source_ROIs = '_multimodal_sources-flipped'; % this contains time-series data for each source-level ROI (vis, aud left, aud right)
 filenames.elec_aligned = '_elec_ft'; % output of create_subject_headmodels()
-filenames.leadfield = '_grid'; % output of create_subject_headmodels()
-filenames.leadfield_sl = '_grid_sl_finite'; % output of source_reconstruct_unimodal()
+filenames.leadfield = '_leadfield'; % output of create_subject_headmodels()
+filenames.leadfield_scd = '_leadfield-scd'; % output of source_reconstruct_unimodal()
 
 
 %% Setup trial & subject codes
