@@ -61,14 +61,16 @@ for s = 1:length(subjects_to_process)
 
 
         %% Bandpass-filter the data in case of a gamma-band stimulation frequency
-        if defaults.foi < 8
-           preproc_data_fil = preproc_data;
-        else
+        
+        % If a frequency band is defined, filter the data before beamforming 
+        if isfield(defaults,'lcmv_bandpass_freqs') && (numel(defaults.lcmv_bandpass_freqs) == 2)
             cfg = [];
             cfg.bpfilter = 'yes';
             cfg.bpfreq = defaults.lcmv_bandpass_freqs;
             cfg.bpfilttype = 'fir';
-            preproc_data_fil = ft_preprocessing(cfg,preproc_data);
+            preproc_data_fil = ft_preprocessing(cfg, preproc_data_cond);
+        else
+            preproc_data_fil = preproc_data_cond;
         end
 
 
