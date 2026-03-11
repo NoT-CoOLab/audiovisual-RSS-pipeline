@@ -61,12 +61,15 @@ for s = 1:length(subjects_to_process)
 
 
         %% Bandpass-filter the data in case of a gamma-band stimulation frequency
-        % TODO Ele: update for theta      
-        cfg = [];
-        cfg.bpfilter = 'yes';
-        cfg.bpfreq = defaults.lcmv_bandpass_freqs;
-        cfg.bpfilttype = 'fir';
-        preproc_data_fil = ft_preprocessing(cfg,preproc_data);
+        if defaults.foi < 8
+           preproc_data_fil = preproc_data;
+        else
+            cfg = [];
+            cfg.bpfilter = 'yes';
+            cfg.bpfreq = defaults.lcmv_bandpass_freqs;
+            cfg.bpfilttype = 'fir';
+            preproc_data_fil = ft_preprocessing(cfg,preproc_data);
+        end
 
 
         %% Reconstruct data at auditory ROIs
