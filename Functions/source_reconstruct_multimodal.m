@@ -68,9 +68,9 @@ for s = 1:length(subjects_to_process)
             cfg.bpfilter = 'yes';
             cfg.bpfreq = defaults.lcmv_bandpass_freqs;
             cfg.bpfilttype = 'fir';
-            preproc_data_fil = ft_preprocessing(cfg, preproc_data_cond);
+            preproc_data_fil = ft_preprocessing(cfg, preproc_data);
         else
-            preproc_data_fil = preproc_data_cond;
+            preproc_data_fil = preproc_data;
         end
 
 

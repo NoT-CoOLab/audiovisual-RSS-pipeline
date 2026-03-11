@@ -17,7 +17,7 @@ cfg.foi= defaults.foi_steps_pow_itpc;
 
 if defaults.foi < 8.0 % for theta: morlet wavelets
     cfg.method = 'wavelet';
-    cfg.width = 7;
+    cfg.width = 5;
 else % for gamma: multitaper
     cfg.method='mtmconvol';
     window = 1.0;
