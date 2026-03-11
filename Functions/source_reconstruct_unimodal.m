@@ -130,7 +130,7 @@ for s = 1:length(subjects_to_process)
                     cfg = [];
                     cfg.method = 'finite'; % was finite before, but Murzin uses splline
 %                     cfg.elec = elec_ft;
-                    cfg.elec = elec_mm;
+                    cfg.elec = ft_convert_units(elec_ft, 'mm');
                     scd = ft_scalpcurrentdensity(cfg, preproc_data_cond);
 
                     % Make sure elec fields are consistent

@@ -167,7 +167,7 @@ for s = 1:length(subjects_to_process)
         ft_topoplotTFR(cfg_topo, fil_plot_vis);
 
         % Save the plot
-        saveas(f, fullfile(paths.outputs.multi_before_flip, [subj_code '_filters_before-flip.jpg'])); % don't close this; needed for manual sign flip
+%         saveas(f, fullfile(paths.outputs.multi_before_flip, [subj_code '_filters_before-flip.jpg'])); % don't close this; needed for manual sign flip
 
         % Plot the time series (only relevant for theta)
         if defaults.foi < 8.0
