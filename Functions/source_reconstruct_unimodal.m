@@ -101,6 +101,17 @@ for s = 1:length(subjects_to_process)
             end
             preproc_data_cond = ft_selectdata(cfg, preproc_data);
 
+            % If a frequency band is defined, filter the data before beamforming 
+            if isfield(defaults,'lcmv_bandpass_freqs') && (numel(defaults.lcmv_bandpass_freqs) == 2)
+                cfg = [];
+                cfg.bpfilter = 'yes';
+                cfg.bpfreq = defaults.lcmv_bandpass_freqs;
+                cfg.bpfilttype = 'fir';
+                preproc_data_cond_fil = ft_preprocessing(cfg, preproc_data_cond);
+            else
+                preproc_data_cond_fil = preproc_data_cond;
+            end
+
 
             %% Auditory only
     
@@ -110,12 +121,14 @@ for s = 1:length(subjects_to_process)
 
                 % Check if this step was already done
                 scd_file     = fullfile(paths_subj.derivative.eeg, [subj_code '_aud_scd.mat']);
+                scd_fil_file     = fullfile(paths_subj.derivative.eeg, [subj_code '_aud_scd_fil.mat']);
                 grid_file    = fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield_sl '.mat']);
                 elec_file    = fullfile(paths_subj.derivative.eeg, [subj_code '_aud_elec_scd.mat']);
 
-                if exist(scd_file,'file') && exist(grid_file,'file') && exist(elec_file,'file')
+                if exist(scd_file,'file') && exist(scd_fil_file,'file') && exist(grid_file,'file') && exist(elec_file,'file')
 
                     load(scd_file,  'scd');
+                    load(scd_fil_file,  'scd_fil');
                     load(grid_file, 'grid_sl');
                     load(elec_file, 'elec_scd');
 
@@ -126,18 +139,22 @@ for s = 1:length(subjects_to_process)
                     cfg.method = 'finite'; % was finite before, but Murzin uses splline
                     cfg.elec = ft_convert_units(elec_ft,'mm'); % in mm for the scd function
                     scd = ft_scalpcurrentdensity(cfg, preproc_data_cond);
+                    scd_fil = ft_scalpcurrentdensity(cfg, preproc_data_cond_fil);
 
                     % Make sure elec fields are consistent
                     scd.elec.elecpos = scd.elec.chanpos; % DO NOT trim scdsound.elec.tra and DO NOT rescale it.
+                    scd_fil.elec.elecpos = scd_fil.elec.chanpos;
 
                     % Laplacian transformation of the source leadfields
                     grid_sl = grid;
                     [grid_sl.leadfield, elec_scd] = lf_apply_scd(grid, scd.elec, elec_ft);
                     scd = rmfield(scd, 'elec'); % will be set in beamformer()
+                    scd_fil = rmfield(scd_fil, 'elec');
 
                     % Save
                     save(grid_file, 'grid_sl', '-v7.3');
                     save(scd_file,  'scd', '-v7.3');
+                    save(scd_fil_file,  'scd_fil', '-v7.3');
                     save(elec_file, 'elec_scd', '-v7.3');
 
                     %% Plot raw vs CSD
@@ -195,11 +212,13 @@ for s = 1:length(subjects_to_process)
                 %%  Select data for the beamformer
 
                 data_for_lcmv = scd; % the scd-transformed data
+                data_fil_for_lcmv = scd_fil; % the fitlered, scd-transformed data
                 elec_for_lcmv = elec_scd; % the matching elec struct
                 grid_for_lcmv = grid_sl; % the laplacian-transformed leadfield
     
             else
                 data_for_lcmv = preproc_data_cond; % the data without scd-transformation
+                data_fil_for_lcmv = preproc_data_cond_fil; % the filtered data without scd-transformation
                 elec_for_lcmv = elec_ft; % unmodified elec struct
                 grid_for_lcmv = grid; % not LCD-transformed
             end
@@ -209,7 +228,7 @@ for s = 1:length(subjects_to_process)
     
             % Estimate time series at source level using a beamformer
             % (Using default vol structure -> it's the same for all subjects, as it accompanies the default MRI)
-            [source_trials, ~] = beamformer(data_for_lcmv, [], elec_for_lcmv, grid_for_lcmv, defaults.vol.vol, []);
+            [source_trials, ~] = beamformer(data_for_lcmv, data_fil_for_lcmv, elec_for_lcmv, grid_for_lcmv, defaults.vol.vol, []);
 
             % Compute power at source level 
             if strcmp(defaults.normalize, 'baseline')
