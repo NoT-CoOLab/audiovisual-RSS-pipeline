@@ -124,10 +124,8 @@ for s = 1:length(subjects_to_process)
                     % Compute Laplacian transformation of the sensor-level EEG data
                     cfg = [];
                     cfg.method = 'finite'; % was finite before, but Murzin uses splline
-                    cfg.elec = elec_ft; % in cm
+                    cfg.elec = ft_convert_units(elec_ft,'mm'); % in mm for the scd function
                     scd = ft_scalpcurrentdensity(cfg, preproc_data_cond);
-                    % TODO: "Warning: trying to correct the units, assuming uV and mm"
-                    % preproc_data is in V (not uV); elec_ft is in cm (not mm). Is this a problem?
 
                     % Make sure elec fields are consistent
                     scd.elec.elecpos = scd.elec.chanpos; % DO NOT trim scdsound.elec.tra and DO NOT rescale it.

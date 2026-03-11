@@ -36,7 +36,7 @@ else % above (e.g., gamma): multitaper
     cfg.method = 'mtmconvol';
     window = 1.0;
     cfg.t_ftimwin = window * ones(size(cfg.foi)); % 1 s windows
-    cfg.tapsmofrq = 1; % TODO: check why only one taper
+    cfg.tapsmofrq = 1; 
     cfg.taper = 'dpss';
     cfg.precision = 'single'; % save memory
 end

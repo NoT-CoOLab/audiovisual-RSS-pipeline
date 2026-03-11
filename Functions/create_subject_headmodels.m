@@ -133,10 +133,8 @@ for s = 1:length(subjects_to_process)
 
     %% Prepare the subject-specific grid used for source reconstruction
 
-    % Convert to cm to match gridpoints
-    % TODO (@Danying): Why did you choose cm for this step? It would be nice to have it in mm, to be consistent with default
-    % variables, also because everything is converted into mm for the beamformer anyway. I (LH) checked, and creating the
-    % 'grid' (incl. leadfields) in mm did not change peak voxels. So it should be fine to change it, but please confirm, thanks
+    % Convert BEM and elec structure to cm to match default gridpoints
+    % TODO: Change to mm
     vol_cm = ft_convert_units(defaults.vol.vol,'cm');
     elec_ft = ft_convert_units(elec_ft,'cm'); 
 
@@ -174,14 +172,16 @@ for s = 1:length(subjects_to_process)
     fprintf('\n✅ %s processed successfully.\n', subj_code)
     
     %% Quick P1 ERP source localization check after electrode alignment
-    % TODO (@Danying): Could you check if this part is correct and a valid sanity-check for the headmodels?
-    % We tried with LCMV but something was off
-    if ~isstruct(filenames.uni.preproc)
-        cfg = [];
-        cfg.trials = find(cell2mat(cellfun(@(x) isequal(x.condition, trialcodes.uni.vis), preproc_data.trialinfo, 'UniformOutput', false))); % select visual
-        preproc_data = ft_selectdata(cfg, preproc_data);
-    end
-    qc_headmodel_p1(paths, subj_code, preproc_data, defaults, elec_ft, grid, grid_sourcemodel, vol_cm);
+
+    % Optional: P1 source localization as a sanity check for the manual electrode alignment
+    % Note: Some subjects don't show a P1 peak; the sources may not be perfect for all subjects, so this is not a hard criterion
+    % for the validity of the electrode alignment
+%     if ~isstruct(filenames.uni.preproc)
+%         cfg = [];
+%         cfg.trials = find(cell2mat(cellfun(@(x) isequal(x.condition, trialcodes.uni.vis), preproc_data.trialinfo, 'UniformOutput', false))); % select visual
+%         preproc_data = ft_selectdata(cfg, preproc_data);
+%     end
+%     qc_headmodel_p1(paths, subj_code, preproc_data, defaults, elec_ft, grid, grid_sourcemodel, vol_cm);
     
     catch ME
         subjects_failed = [subjects_failed string(subj_code)];

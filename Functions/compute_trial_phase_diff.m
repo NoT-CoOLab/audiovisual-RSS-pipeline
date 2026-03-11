@@ -46,8 +46,8 @@ rayleigh_p = zeros(nr_of_trials, 1);
 
 % Select trial timepoints of interest: 1.5 - 3.5 because the data start at -1 
 sample_freq = source_vis_angle.fsample;
-t0 = floor(sample_freq*1.5)+1; % from... % TODO (@Danying): why +1?
-t1 = floor(sample_freq*3.5)+1; % ...to % TODO (@Danying): why +1?
+t0 = floor(sample_freq*1.5)+1; % from...
+t1 = floor(sample_freq*3.5)+1; % ...to 
 
 for t = 1:nr_of_trials
     % Unwrap phase angles - necessary to compute the mean phase angles per trial

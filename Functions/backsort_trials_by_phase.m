@@ -88,10 +88,9 @@ for s = 1:length(subject_codes)
 
         %% Compute true phase difference between visual and auditory sources at trial level
         
-        % TODO: the orthogonalization currently has no effect on the phase-difference computation
         % Optional: Orthogonalize auditory timeseries using Gram Schmidt-correction
         if inputGS == "Yes"
-            source_ROI_aud.trial = cellfun(@(v,a) orthogonalizeTimeDomain(v(:).', a(:).'), source_ROI_vis.trial, source_ROI_aud.trial, 'UniformOutput', false);
+            source_aud_filt.trial = cellfun(@(v,a) orthogonalizeTimeDomain(v(:).', a(:).'), source_vis_filt.trial, source_aud_filt.trial, 'UniformOutput', false);
         end
 
         % Hilbert-transform the filtered data to angles

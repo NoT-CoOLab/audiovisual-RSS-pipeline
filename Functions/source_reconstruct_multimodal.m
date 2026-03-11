@@ -61,14 +61,13 @@ for s = 1:length(subjects_to_process)
 
 
         %% Bandpass-filter the data in case of a gamma-band stimulation frequency
-        % TODO (@Danying): what's the approach for theta? with/without bandpass filter and if so, which bandwidth?
-        % EM: from the previous papers from Danying, I think the filter is
-        % applied to theta as well and it's 1.5 to 9 Hz. 
+        % TODO Ele: update for theta      
         cfg = [];
         cfg.bpfilter = 'yes';
         cfg.bpfreq = defaults.lcmv_bandpass_freqs;
         cfg.bpfilttype = 'fir';
         preproc_data_fil = ft_preprocessing(cfg,preproc_data);
+
 
         %% Reconstruct data at auditory ROIs
         % Following the approach by Murzin et al. (2013) - additional bandpass filter and hemisphere separation to reconstruct
@@ -78,9 +77,8 @@ for s = 1:length(subjects_to_process)
         cfg = [];
         cfg.method = 'finite';
         cfg.elec = ft_convert_units(elec_ft,'mm');
-        scd = ft_scalpcurrentdensity(cfg,preproc_data); % for final output
+        scd = ft_scalpcurrentdensity(cfg,preproc_data); % for final output; Warning about uV and mm can be safely ignored (if in doubt, check the preproc data is in uV)
         scd_fil = ft_scalpcurrentdensity(cfg,preproc_data_fil); % to enhance beamformer
-        % TODO: As in unimodal, "Warning: trying to correct the units, assuming uV and mm" - Is this an issue?
 
         % Beamformer - left hemisphere
         subset_left = defaults.lay.pos(1:nr_channels,1)<=0;
@@ -108,7 +106,7 @@ for s = 1:length(subjects_to_process)
     
         % Get reconstructed multimodal time-series data at the visual ROI voxel
         cfg = [];
-        cfg.channel = sum(grid.inside(1:voxel_table.Voxel_Visual)); % TODO (@Viktor): I did not subtract 1 from the voxel number, because the same grid (not the default) was used here and in extract_unimodal_group_peak_voxels(). Please confirm if this is correct
+        cfg.channel = sum(grid.inside(1:voxel_table.Voxel_Visual)); 
         source_ROI_vis = ft_selectdata(cfg, source_trials_vis); % previously identified group level peak voxel (aud right)
 
 
