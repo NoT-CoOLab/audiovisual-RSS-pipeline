@@ -156,4 +156,5 @@ source_reconstruct_multimodal(paths, filenames, defaults, exceptions, voxel_tabl
 % Backsort trials; then, visualize grand-average ERPs, phase distributions, and realigned accuracy trends
 data_for_stats = backsort_trials_by_phase(paths, filenames, defaults, trialcodes, subject_codes);
 
-
+% Analyse groups
+group_results = analyze_phase_effect_by_group(paths, defaults);
