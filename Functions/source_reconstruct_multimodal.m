@@ -73,7 +73,6 @@ for s = 1:length(subjects_to_process)
             preproc_data_fil = preproc_data;
         end
 
-
         %% Reconstruct data at auditory ROIs
         % Following the approach by Murzin et al. (2013) - additional bandpass filter and hemisphere separation to reconstruct
         % time-series data
@@ -86,17 +85,22 @@ for s = 1:length(subjects_to_process)
         scd_fil = ft_scalpcurrentdensity(cfg,preproc_data_fil); % to enhance beamformer
 
         % Beamformer - left hemisphere
-        subset_left = defaults.lay.pos(1:nr_channels,1)<=0;
-        [source_trials_aud_left, filters_aud_left] = beamformer(scd, scd_fil, elec_ft, leadfield_scd, defaults.vol.vol, subset_left);
+        if ~isfield(defaults,'aud_sources') || ~strcmp(defaults.aud_sources,'right_only')
+            subset_left = defaults.lay.pos(1:nr_channels,1)<=0;
+            [source_trials_aud_left, filters_aud_left] = beamformer(scd, scd_fil, elec_ft, leadfield_scd, defaults.vol.vol, subset_left);
+            
+            % Get reconstructed multimodal time-series data at the left aud ROI voxel
+            cfg = [];
+            cfg.channel = sum(leadfield_scd.inside(1:voxel_table.Voxel_Left));
+            source_ROI_aud_left = ft_selectdata(cfg, source_trials_aud_left);
+        else
+            source_ROI_aud_left = []; % placeholder so save() doesn't error
+            fprintf('Skipping left auditory source (defaults.aud_sources = right_only)\n');
+        end
 
         % Beamformer - right hemisphere
         subset_right = defaults.lay.pos(1:nr_channels,1)>=0;
-        [source_trials_aud_right, filters_aud_right] = beamformer(scd, scd_fil, elec_ft, leadfield_scd, leadfield_scd.vol.vol, subset_right);
-
-        % Get reconstructed multimodal time-series data at the left aud ROI voxel
-        cfg = [];
-        cfg.channel = sum(leadfield_scd.inside(1:voxel_table.Voxel_Left)); % previously identified group level peak voxel (aud left)
-        source_ROI_aud_left = ft_selectdata(cfg, source_trials_aud_left);
+        [source_trials_aud_right, filters_aud_right] = beamformer(scd, scd_fil, elec_ft, leadfield_scd, defaults.vol.vol, subset_right);
 
         % Get reconstructed multimodal time-series data at the right aud ROI voxel
         cfg = [];
@@ -126,10 +130,12 @@ for s = 1:length(subjects_to_process)
         fil_dummy.time = 1.5;
 
         % Aud left
-        fil_plot_aud_left = fil_dummy;
-        fil_plot_aud_left.powspctrm(subset_left,1) = transpose(filters_aud_left(sum(leadfield_scd.inside(1:voxel_table.Voxel_Left)),:));
-        fil_plot_aud_left.powspctrm(~subset_left,1) = NaN;
-        fil_plot_aud_left.powspctrm = smoothdata(fil_plot_aud_left.powspctrm, 'gaussian', 3); % smoothed plot
+        if ~isfield(defaults,'aud_sources') || ~strcmp(defaults.aud_sources,'right_only')
+            fil_plot_aud_left = fil_dummy;
+            fil_plot_aud_left.powspctrm(subset_left,1) = transpose(filters_aud_left(sum(leadfield_scd.inside(1:voxel_table.Voxel_Left)),:));
+            fil_plot_aud_left.powspctrm(~subset_left,1) = NaN;
+            fil_plot_aud_left.powspctrm = smoothdata(fil_plot_aud_left.powspctrm, 'gaussian', 3); % smoothed plot
+        end
 
         % Aud right
         fil_plot_aud_right = fil_dummy;
@@ -157,10 +163,12 @@ for s = 1:length(subjects_to_process)
             f = figure('Name','Filters BEFORE flip','Color','w','Position',[200 100 1500 900]);
             tiledlayout(2,3,'Padding','compact','TileSpacing','compact');
 
-            ax1 = nexttile(1);
-            title('Filters AUD LEFT (original)');
-            cfg_topo.figure = ax1;
-            ft_topoplotTFR(cfg_topo, fil_plot_aud_left);
+            if ~isfield(defaults,'aud_sources') || ~strcmp(defaults.aud_sources,'right_only')
+                ax1 = nexttile(1);
+                title('Filters AUD LEFT (original)');
+                cfg_topo.figure = ax1;
+                ft_topoplotTFR(cfg_topo, fil_plot_aud_left);
+            end
 
             ax2 = nexttile(2);
             title('Filters AUD RIGHT (original)');
@@ -172,11 +180,17 @@ for s = 1:length(subjects_to_process)
             cfg_topo.figure = ax3;
             ft_topoplotTFR(cfg_topo, fil_plot_vis);
 
-            % time series row 
+            % time series row
             ax4 = nexttile([1 3]); % span bottom row
-            plot_source_time_series(subj_code, defaults, ...
-                source_ROI_aud_left, source_ROI_aud_right, source_ROI_vis, ...
-                0, 'before realign', ax4);
+            if ~isfield(defaults,'aud_sources') || ~strcmp(defaults.aud_sources,'right_only')
+                plot_source_time_series(subj_code, defaults, ...
+                    source_ROI_aud_left, source_ROI_aud_right, source_ROI_vis, ...
+                    0, 'before realign', ax4);
+            else
+                plot_source_time_series(subj_code, defaults, ...
+                    source_ROI_aud_right, source_ROI_aud_right, source_ROI_vis, ...
+                    0, 'before realign', ax4);
+            end
 
         else
 
@@ -206,22 +220,37 @@ for s = 1:length(subjects_to_process)
         %% Manual sign flipping
         
         % Pop-ups to ask user whether to flip or not
-        flp_sign = ones(1,3); 
-        choices = cell(1,3);
-        sign_prompt = {'Flip sign AUD. LEFT?', 'Flip sign AUD. RIGHT?', 'Flip sign VISUAL?'};
-        for i = 1:length(flp_sign)
-            choice = questdlg(sign_prompt{i}, 'Decision', 'YES','NO','NO'); % default = "NO" = 1
-            choices{i} = choice;
-            if strcmp(choice,'YES')
-                flp_sign(i) = -1;
+        if ~isfield(defaults,'aud_sources') || ~strcmp(defaults.aud_sources,'right_only')
+            flp_sign = ones(1,2);
+            choices = cell(1,2);
+            sign_prompt = {'Flip sign AUD. RIGHT?', 'Flip sign VISUAL?'};
+            for i = 1:length(flp_sign)
+                choice = questdlg(sign_prompt{i}, 'Decision', 'YES','NO','NO'); % default = "NO" = 1
+                choices{i} = choice;
+                if strcmp(choice,'YES')
+                    flp_sign(i) = -1;
+                end
+            end
+        else
+            flp_sign = ones(1,3);
+            choices = cell(1,3);
+            sign_prompt = {'Flip sign AUD. LEFT?', 'Flip sign AUD. RIGHT?', 'Flip sign VISUAL?'};
+            for i = 1:length(flp_sign)
+                choice = questdlg(sign_prompt{i}, 'Decision', 'YES','NO','NO'); % default = "NO" = 1
+                choices{i} = choice;
+                if strcmp(choice,'YES')
+                    flp_sign(i) = -1;
+                end
             end
         end
 
         % Apply the new signs to the trial data
         for j = 1:numel(source_ROI_vis.trial)
-            source_ROI_aud_left.trial{j} = source_ROI_aud_left.trial{j}*flp_sign(1); 
-            source_ROI_aud_right.trial{j} = source_ROI_aud_right.trial{j}*flp_sign(2); 
-            source_ROI_vis.trial{j} = source_ROI_vis.trial{j}*flp_sign(3);
+            if ~isfield(defaults,'aud_sources') || ~strcmp(defaults.aud_sources,'right_only')
+                source_ROI_aud_left.trial{j} = source_ROI_aud_left.trial{j} * flp_sign(1);
+            end
+            source_ROI_aud_right.trial{j} = source_ROI_aud_right.trial{j} * flp_sign(2);
+            source_ROI_vis.trial{j} = source_ROI_vis.trial{j} * flp_sign(3);
         end
 
         close all; 
@@ -233,11 +262,13 @@ for s = 1:length(subjects_to_process)
             f = figure('Name','Filters AFTER flip','Color','w','Position',[200 100 1500 900]);
             tiledlayout(2,3,'Padding','compact','TileSpacing','compact');
 
-            ax1 = nexttile(1);
-            title(sprintf('Filters AUD LEFT (flipped - %s)', choices{1,1}));
-            cfg_topo.figure = ax1;
-            fil_plot_aud_left.powspctrm = fil_plot_aud_left.powspctrm * flp_sign(1);
-            ft_topoplotTFR(cfg_topo, fil_plot_aud_left);
+             if ~isfield(defaults,'aud_sources') || ~strcmp(defaults.aud_sources,'right_only')
+                ax1 = nexttile(1);   % or subplot(1,3,1) for the non-theta branch
+                title(sprintf('Filters AUD LEFT (flipped - %s)', choices{1,1}));
+                cfg_topo.figure = ax1;
+                fil_plot_aud_left.powspctrm = fil_plot_aud_left.powspctrm * flp_sign(1);
+                ft_topoplotTFR(cfg_topo, fil_plot_aud_left);
+            end
 
             ax2 = nexttile(2);
             title(sprintf('Filters AUD RIGHT (flipped - %s)', choices{1,2}));
@@ -252,10 +283,16 @@ for s = 1:length(subjects_to_process)
             ft_topoplotTFR(cfg_topo, fil_plot_vis);
 
             % bottom row: time series
-            ax4 = nexttile([1 3]);
-            plot_source_time_series(subj_code, defaults, ...
-                source_ROI_aud_left, source_ROI_aud_right, source_ROI_vis, ...
-                0, 'after realign', ax4);
+            ax4 = nexttile([1 3]); % span bottom row
+            if ~isfield(defaults,'aud_sources') || ~strcmp(defaults.aud_sources,'right_only')
+                plot_source_time_series(subj_code, defaults, ...
+                    source_ROI_aud_left, source_ROI_aud_right, source_ROI_vis, ...
+                    0, 'after realign', ax4);
+            else
+                plot_source_time_series(subj_code, defaults, ...
+                    source_ROI_aud_right, source_ROI_aud_right, source_ROI_vis, ...
+                    0, 'after realign', ax4);
+            end
 
         else
 

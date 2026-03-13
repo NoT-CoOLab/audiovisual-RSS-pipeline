@@ -66,9 +66,13 @@ for s = 1:length(subject_codes)
         load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.multi.source_ROIs]), 'source_ROI_aud_left','source_ROI_aud_right', 'source_ROI_vis');
 
         % Average left and right auditory sources
-        source_ROI_aud = source_ROI_aud_right;  % use right as template
-        for j = 1:numel(source_ROI_aud_right.trial)
-            source_ROI_aud.trial{j} = mean([source_ROI_aud_left.trial{j}; source_ROI_aud_right.trial{j}], 1);
+        if isfield(defaults,'aud_sources') && strcmp(defaults.aud_sources,'right_only')
+            source_ROI_aud = source_ROI_aud_right;
+        else
+            source_ROI_aud = source_ROI_aud_right;
+            for j = 1:numel(source_ROI_aud_right.trial)
+                source_ROI_aud.trial{j} = mean([source_ROI_aud_left.trial{j}; source_ROI_aud_right.trial{j}], 1);
+            end
         end
         
         defaults_subj = defaults;
