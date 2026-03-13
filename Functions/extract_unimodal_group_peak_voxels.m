@@ -74,14 +74,17 @@ GA_source_power_aud = ft_freqgrandaverage(cfg,group_power_source_aud{:});
 [data_for_voxel_plot_power_aud, data_for_mri_plot_power_aud] = prepare_source_plots(GA_source_power_aud, defaults, leadfield);
 
 % Plot: Group peak activity on MRI, unimodal visual
+figure('Name','Unimodal Visual Power Group MRI','NumberTitle','off');
 plot_peak_voxel(data_for_mri_plot_power_vis, defaults);
 saveas(gcf, fullfile(paths.outputs.uni, 'vis', 'uni-vis_power_group-mri.jpg')); 
 
 % Plot: Group peak voxel, unimodal visual
+figure('Name','Unimodal Visual Power Group Peak Voxel','NumberTitle','off');
 plot_peak_voxel(data_for_voxel_plot_power_vis, defaults);
 saveas(gcf, fullfile(paths.outputs.uni, 'vis', 'uni-vis_group-peak-voxel.jpg'));   
 
 % Plot: Group peak activity on MRI, unimodal auditory
+figure('Name','Unimodal Auditory Power Group MRI','NumberTitle','off');
 plot_peak_voxel(data_for_mri_plot_power_aud, defaults);
 saveas(gcf, fullfile(paths.outputs.uni, 'aud', 'uni-aud_power_group-mri.jpg')); 
 
@@ -90,6 +93,7 @@ data_for_voxel_plot_power_aud_left = data_for_voxel_plot_power_aud;
 data_for_voxel_plot_power_aud_left.powspctrm                    = nan(size(leadfield.pos,1),1);  
 data_for_voxel_plot_power_aud_left.powspctrm(data_for_voxel_plot_power_aud.inside & data_for_voxel_plot_power_aud.pos(:,1)<=0) = ...
     GA_source_power_aud.powspctrm(leadfield.pos(leadfield.inside)<=0);
+figure('Name','Unimodal Auditory Power Group Peak Voxel Left','NumberTitle','off');
 plot_peak_voxel(data_for_voxel_plot_power_aud_left, defaults);
 saveas(gcf, fullfile(paths.outputs.uni, 'aud',  'uni-aud-left_group-peak-voxel.jpg'));
 
@@ -98,6 +102,7 @@ data_for_voxel_plot_power_aud_right = data_for_voxel_plot_power_aud;
 data_for_voxel_plot_power_aud_right.powspctrm                    = nan(size(leadfield.pos,1),1);  
 data_for_voxel_plot_power_aud_right.powspctrm(data_for_voxel_plot_power_aud.inside & data_for_voxel_plot_power_aud.pos(:,1)>=0) = ...
     GA_source_power_aud.powspctrm(leadfield.pos(leadfield.inside)>=0);
+figure('Name','Unimodal Auditory Power Group Peak Voxel Right','NumberTitle','off');
 plot_peak_voxel(data_for_voxel_plot_power_aud_right, defaults);
 saveas(gcf, fullfile(paths.outputs.uni, 'aud', 'uni-aud-right_group-peak-voxel.jpg'));
 
@@ -131,14 +136,17 @@ GA_source_itpc_aud = ft_freqgrandaverage(cfg,group_itpc_source_aud{:});
 [data_for_voxel_plot_itpc_aud, data_for_mri_plot_itpc_aud] = prepare_source_plots(GA_source_itpc_aud, defaults, leadfield);
 
 % Plot: Group peak activity on MRI, unimodal visual
+figure('Name','Unimodal Visual ITPC Group MRI','NumberTitle','off');
 plot_peak_voxel(data_for_mri_plot_itpc_vis, defaults);
 saveas(gcf, fullfile(paths.outputs.uni, 'vis', 'uni-vis_itpc_group-mri.jpg')); 
 
 % Plot: Group peak voxel, unimodal visual
+figure('Name','Unimodal Visual ITPC Group Peak Voxel','NumberTitle','off');
 plot_peak_voxel(data_for_voxel_plot_itpc_vis, defaults);
 saveas(gcf, fullfile(paths.outputs.uni, 'vis', 'uni-vis_group-peak-voxel-itpc.jpg'));  
 
 % Plot: Group peak activity on MRI, unimodal auditory
+figure('Name','Unimodal Auditory ITPC Group MRI','NumberTitle','off');
 plot_peak_voxel(data_for_mri_plot_itpc_aud, defaults);
 saveas(gcf, fullfile(paths.outputs.uni, 'aud', 'uni-aud_itpc_group-mri.jpg')); 
 
@@ -147,6 +155,7 @@ data_for_voxel_plot_itpc_aud_left = data_for_voxel_plot_itpc_aud;
 data_for_voxel_plot_itpc_aud_left.itpc                    = nan(size(leadfield.pos,1),1);  
 data_for_voxel_plot_itpc_aud_left.itpc(data_for_voxel_plot_itpc_aud.inside & data_for_voxel_plot_itpc_aud.pos(:,1)<=0) = ...
     GA_source_itpc_aud.itpc(leadfield.pos(leadfield.inside)<=0);
+figure('Name','Unimodal Auditory ITPC Group Peak Voxel Left','NumberTitle','off');
 plot_peak_voxel(data_for_voxel_plot_itpc_aud_left, defaults);
 saveas(gcf, fullfile(paths.outputs.uni, 'aud',  'uni-aud-left_group-peak-voxel-itpc.jpg'));
 
@@ -155,7 +164,11 @@ data_for_voxel_plot_itpc_aud_right = data_for_voxel_plot_itpc_aud;
 data_for_voxel_plot_itpc_aud_right.itpc                    = nan(size(leadfield.pos,1),1);  
 data_for_voxel_plot_itpc_aud_right.itpc(data_for_voxel_plot_itpc_aud.inside & data_for_voxel_plot_itpc_aud.pos(:,1)>=0) = ...
     GA_source_itpc_aud.itpc(leadfield.pos(leadfield.inside)>=0);
+figure('Name','Unimodal Auditory ITPC Group Peak Voxel Right','NumberTitle','off');
 plot_peak_voxel(data_for_voxel_plot_itpc_aud_right, defaults);
 saveas(gcf, fullfile(paths.outputs.uni, 'aud', 'uni-aud-right_group-peak-voxel-itpc.jpg'));
+
+% Close all open figures
+close all;
 
 end
