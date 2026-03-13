@@ -158,7 +158,7 @@ for s = 1:length(subjects_to_process)
     cfg.headmodel    = defaults.vol.vol;
     cfg.elec         = elec_ft;
     cfg.channel      = preproc_data.label;  % explicit, to lock ordering
-    leadfield             = ft_prepare_leadfield(cfg, preproc_data); 
+    leadfield        = ft_prepare_leadfield(cfg, preproc_data); 
 
 
     %% Save subject-specific variables

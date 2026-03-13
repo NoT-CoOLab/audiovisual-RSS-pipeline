@@ -91,7 +91,7 @@ for s = 1:length(subjects_to_process)
 
         % Beamformer - right hemisphere
         subset_right = defaults.lay.pos(1:nr_channels,1)>=0;
-        [source_trials_aud_right, filters_aud_right] = beamformer(scd, scd_fil, elec_ft, leadfield_scd, leadfield_scd.vol.vol, subset_right);
+        [source_trials_aud_right, filters_aud_right] = beamformer(scd, scd_fil, elec_ft, leadfield_scd, defaults.vol.vol, subset_right);
 
         % Get reconstructed multimodal time-series data at the left aud ROI voxel
         cfg = [];

@@ -101,8 +101,8 @@ for s = 1:length(subjects_to_process)
             end
             preproc_data_cond = ft_selectdata(cfg, preproc_data);
 
-            % If a frequency band is defined, filter the data before beamforming 
-            if isfield(defaults,'lcmv_bandpass_freqs') && (numel(defaults.lcmv_bandpass_freqs) == 2)
+            % If a frequency band is defined and the user chooses to, filter the data before beamforming 
+            if isfield(defaults,'lcmv_bandpass_freqs') && (numel(defaults.lcmv_bandpass_freqs) == 2) && defaults.filter_uni
                 cfg = [];
                 cfg.bpfilter = 'yes';
                 cfg.bpfreq = defaults.lcmv_bandpass_freqs;

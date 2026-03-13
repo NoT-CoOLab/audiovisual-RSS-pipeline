@@ -82,7 +82,10 @@ defaults.trial_buffered = [-2 4]; % timeband in s including the full trial and p
 defaults.lcmv_bandpass_freqs = [(defaults.foi -17.5) (defaults.foi +17.5)]; % lower and upper frequency limits for the bandpass filter to apply before the LCMV beamformer for multimodal data
 defaults.backsort_bandpass_freqs = [(defaults.foi-2.5) (defaults.foi+2.5)]; % lower and upper frequency limits for the bandpass filter to apply before conversion of source-level multimodal data to Hilbert angles
 defaults.baseline = [-1.75 -0.25]; % timeband for baseline correction 
+
+% Define processing options
 defaults.normalize = 'baseline'; % Normalization approach for all power and ITPC data: 'baseline', 'shuffle', or 'balanced' (see normalize_output())
+defaults.filter_uni = false; % boolean false/true: apply bandpass filter before beamformer in unimodal source localization? 
 
 % Define permutation parameters
 defaults.seed = 0; % default seed for reproducibility (an arbitrary number)
@@ -100,7 +103,7 @@ filenames.uni.source_power = '_power-source-norm'; % output of source_reconstruc
 filenames.uni.source_itpc = '_itpc-source-norm'; % output of source_reconstruct_unimodal(), one per unimodal condition
 filenames.multi.preproc = '_multimodal-encoding_preprocessed'; % this assumes a file with only encoding data, not encoding + recall
 filenames.multi.source_ROIs = '_multimodal_sources-flipped'; % this contains time-series data for each source-level ROI (vis, aud left, aud right)
-filenames.elec_aligned = '_elec_ft'; % output of create_subject_headmodels()
+filenames.elec_aligned = '_elec-mm'; % output of create_subject_headmodels()
 filenames.leadfield = '_leadfield'; % output of create_subject_headmodels()
 filenames.leadfield_scd = '_leadfield-scd'; % output of source_reconstruct_unimodal()
 
