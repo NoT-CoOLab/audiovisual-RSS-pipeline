@@ -36,6 +36,7 @@ paths.outputs.multi_ind_phases = setup_dir(fullfile(paths.outputs.multi_results,
 % Initialize variables to store the outputs for all subjects
 all_subj_bin_counts = nan(length(subject_codes), 4); % number of trials per subject assigned to each phase bin (for plot)
 all_subj_accuracy = nan(length(subject_codes), 5); % accuracy for phase bins per subject (for plot)
+all_subj_groups = strings(length(subject_codes), 1); % one group label per subject
 data_for_stats = table();   
 
 switch defaults.phase_condition
@@ -48,6 +49,10 @@ switch defaults.phase_condition
     otherwise
         error('defaults.phase_condition must be ''0_180'' or ''90_270''.');
 end
+
+% Optional group lookup
+group_lookup = load_group_info(defaults);
+use_groups = ~isempty(group_lookup) && height(group_lookup) > 0;
 
 %% Loop over all subjects
 
@@ -64,6 +69,17 @@ for s = 1:length(subject_codes)
         subj_code = subject_codes{s}; 
         paths_subj.derivative.eeg = fullfile(paths.data.derivative, subj_code, 'eeg');
         load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.multi.source_ROIs]), 'source_ROI_aud_left','source_ROI_aud_right', 'source_ROI_vis');
+
+        if use_groups
+            subj_group = get_subject_group(subj_code, group_lookup);
+
+            if ismissing(subj_group) || strlength(subj_group) == 0
+                subj_group = "unknown";
+                warning('subj group is missing')
+            end
+
+            all_subj_groups(s) = subj_group;
+        end
 
         % Average left and right auditory sources
         if isfield(defaults,'aud_sources') && strcmp(defaults.aud_sources,'right_only')
@@ -266,21 +282,40 @@ for s = 1:length(subject_codes)
 
 
         %% Output table per subject, added to group table
+        
+        if isempty(group_lookup) || height(group_lookup) == 0
 
-        table_subj = table( ...
-        repmat(string(subj_code), nr_trials, 1), ... % subject code as a string to allow for non-numeric codes (e.g., "EXP01"); char not appropriate for 2-digit codes
-        phase_diffs_all_trials_sorted(:,3), ...   % trialnum
-        phase_diffs_all_trials_sorted(:,2), ...   % remembered (1/0)
-        (phase_diffs_all_trials_sorted(:,2) - mean(phase_diffs_all_trials_sorted(:,2)))./avg_std, ... % normalized accuracy
-        phase_diffs_all_trials_sorted(:,1), ...   % phase (rad)
-        phase_diffs_all_trials_sorted(:,7), ... % reassigned phase bin
-        phase_diffs_all_trials_sorted(:,4), ...   % r
-        phase_diffs_all_trials_sorted(:,5), ...   % p
-        phase_diffs_all_trials_sorted(:,6), ...   % corrected p
-        phase_diffs_all_trials_sorted(:,8), ... % evoked power at the visual ROI
-        phase_diffs_all_trials_sorted(:,9), ... % evoked power at the merged auditory ROI
-        'VariableNames', {'subj','trialnum','remembered','remembered_norm','phase_rad','mean_phase_bin_deg','r','p','p_corr','power_vis','power_aud'} ...
-        );
+            table_subj = table( ...
+                repmat(string(subj_code), nr_trials, 1), ... % subject code as a string to allow for non-numeric codes (e.g., "EXP01"); char not appropriate for 2-digit codes
+                phase_diffs_all_trials_sorted(:,3), ...   % trialnum
+                phase_diffs_all_trials_sorted(:,2), ...   % remembered (1/0)
+                (phase_diffs_all_trials_sorted(:,2) - mean(phase_diffs_all_trials_sorted(:,2)))./avg_std, ... % normalized accuracy
+                phase_diffs_all_trials_sorted(:,1), ...   % phase (rad)
+                phase_diffs_all_trials_sorted(:,7), ... % reassigned phase bin
+                phase_diffs_all_trials_sorted(:,4), ...   % r
+                phase_diffs_all_trials_sorted(:,5), ...   % p
+                phase_diffs_all_trials_sorted(:,6), ...   % corrected p
+                phase_diffs_all_trials_sorted(:,8), ... % evoked power at the visual ROI
+                phase_diffs_all_trials_sorted(:,9), ... % evoked power at the merged auditory ROI
+                'VariableNames', {'subj','trialnum','remembered','remembered_norm','phase_rad','mean_phase_bin_deg','r','p','p_corr','power_vis','power_aud'} ...
+                );
+        else
+            table_subj = table( ...
+                repmat(string(subj_code), nr_trials, 1), ...
+                repmat(subj_group, nr_trials, 1), ...
+                phase_diffs_all_trials_sorted(:,3), ...
+                phase_diffs_all_trials_sorted(:,2), ...
+                (phase_diffs_all_trials_sorted(:,2) - mean(phase_diffs_all_trials_sorted(:,2)))./avg_std, ...
+                phase_diffs_all_trials_sorted(:,1), ...
+                phase_diffs_all_trials_sorted(:,7), ...
+                phase_diffs_all_trials_sorted(:,4), ...
+                phase_diffs_all_trials_sorted(:,5), ...
+                phase_diffs_all_trials_sorted(:,6), ...
+                phase_diffs_all_trials_sorted(:,8), ...
+                phase_diffs_all_trials_sorted(:,9), ...
+                'VariableNames', {'subj','group','trialnum','remembered','remembered_norm','phase_rad','mean_phase_bin_deg','r','p','p_corr','power_vis','power_aud'} ...
+                );
+        end
     
         % Append to group table (not preallocated due to differing numbers of trials)
         data_for_stats = [data_for_stats; table_subj]; 
@@ -516,38 +551,85 @@ x = 1:4;
 
 figure('Name','Bin counts per subject'); hold on;
 
-% Light grey subject traces with transparency
-for r = 1:size(counts,1)
-    try
-        plot(x, counts(r,:), '-', 'LineWidth', 1, 'Color', [0.5 0.5 0.5 0.25]);
-    catch
-        p = plot(x, counts(r,:), '-', 'LineWidth', 1, 'Color', [0.7 0.7 0.7]);
-        p.Color(4) = 0.25;
+if ~use_groups
+    % Light grey subject traces with transparency
+    for r = 1:size(counts,1)
+        try
+            plot(x, counts(r,:), '-', 'LineWidth', 1, 'Color', [0.5 0.5 0.5 0.25]);
+        catch
+            p = plot(x, counts(r,:), '-', 'LineWidth', 1, 'Color', [0.7 0.7 0.7]);
+            p.Color(4) = 0.25;
+        end
+    end
+
+    % Mean and SEM (NaN-robust)
+    mean_counts = mean(counts, 1, 'omitnan');
+    sem_counts  = std(counts, 0, 1, 'omitnan') ./ sqrt(sum(~isnan(counts), 1));
+
+    % --- SEM error bars (same red, no caps)
+    errorbar(x, mean_counts, sem_counts, 'LineStyle','none', ...
+        'LineWidth', 1.8, 'Color', [0.85 0.1 0.1], 'CapSize', 0);
+
+    % Mean line in red (on top)
+    plot(x, mean_counts, '-o', 'LineWidth', 2.5, ...
+        'Color', [0.85 0.1 0.1], 'MarkerFaceColor', [0.85 0.1 0.1]);
+
+    % Aesthetics
+    xlim([0.8 4.2]);
+    ylim([min(min(all_subj_bin_counts))-1 max(max(all_subj_bin_counts))+1]);
+    xticks(1:4);
+    xticklabels({'0°','90°','180°','270°'});
+    xlabel('Phase bin');
+    ylabel('Number of trials kept');
+    title('Trials per phase bin (per subject traces + mean ± SEM)');
+    set(gca, 'FontSize', 14, 'FontName', 'Arial');
+    box off; grid off;
+else
+    % plot groups
+    plot_groups = all_subj_groups(valid_rows);
+    unique_groups = unique(plot_groups);
+    unique_groups = unique_groups(~ismissing(unique_groups));
+    nGroups = numel(unique_groups);
+
+    figure('Name','Bin counts per subject by group');
+
+    for g = 1:nGroups
+        subplot(1, nGroups, g); hold on;
+
+        this_group = unique_groups(g);
+        grp_idx = plot_groups == this_group;
+        grp_counts = counts(grp_idx, :);
+        nSubj = size(grp_counts, 1);
+
+        for r = 1:size(grp_counts,1)
+            try
+                plot(x, grp_counts(r,:), '-', 'LineWidth', 1, 'Color', [0.5 0.5 0.5 0.25]);
+            catch
+                p = plot(x, grp_counts(r,:), '-', 'LineWidth', 1, 'Color', [0.7 0.7 0.7]);
+                p.Color(4) = 0.25;
+            end
+        end
+
+        mean_counts = mean(grp_counts, 1, 'omitnan');
+        sem_counts  = std(grp_counts, 0, 1, 'omitnan') ./ sqrt(sum(~isnan(grp_counts), 1));
+
+        errorbar(x, mean_counts, sem_counts, 'LineStyle','none', ...
+            'LineWidth', 1.8, 'Color', [0.85 0.1 0.1], 'CapSize', 0);
+
+        plot(x, mean_counts, '-o', 'LineWidth', 2.5, ...
+            'Color', [0.85 0.1 0.1], 'MarkerFaceColor', [0.85 0.1 0.1]);
+
+        xlim([0.8 4.2]);
+        ylim([min(counts(:))-1 max(counts(:))+1]);
+        xticks(1:4);
+        xticklabels({'0°','90°','180°','270°'});
+        xlabel('Phase bin');
+        ylabel('Number of trials kept');
+        title(sprintf('%s (n = %d)', char(this_group), nSubj));
+        set(gca, 'FontSize', 14, 'FontName', 'Arial');
+        box off; grid off;
     end
 end
-
-% Mean and SEM (NaN-robust)
-mean_counts = mean(counts, 1, 'omitnan');
-sem_counts  = std(counts, 0, 1, 'omitnan') ./ sqrt(sum(~isnan(counts), 1));
-
-% --- SEM error bars (same red, no caps)
-errorbar(x, mean_counts, sem_counts, 'LineStyle','none', ...
-    'LineWidth', 1.8, 'Color', [0.85 0.1 0.1], 'CapSize', 0);
-
-% Mean line in red (on top)
-plot(x, mean_counts, '-o', 'LineWidth', 2.5, ...
-    'Color', [0.85 0.1 0.1], 'MarkerFaceColor', [0.85 0.1 0.1]);
-
-% Aesthetics
-xlim([0.8 4.2]);
-ylim([min(min(all_subj_bin_counts))-1 max(max(all_subj_bin_counts))+1]);
-xticks(1:4);
-xticklabels({'0°','90°','180°','270°'});
-xlabel('Phase bin');
-ylabel('Number of trials kept');
-title('Trials per phase bin (per subject traces + mean ± SEM)');
-set(gca, 'FontSize', 14, 'FontName', 'Arial');
-box off; grid off;
 
 % Store
 saveas(gcf, fullfile(paths.outputs.multi_results, ['trials-per-bin' fileExtFull '.jpg']));
@@ -556,36 +638,82 @@ saveas(gcf, fullfile(paths.outputs.multi_results, ['trials-per-bin' fileExtFull 
 %% Plot: subject-wise recall accuracy 
 
 data = all_subj_accuracy(:,1:2); % raw recall accuracy for selected phase pair. Use columns 4:5 for normalized recall accuracy
+valid_rows = all(~isnan(data), 2);
+data = data(valid_rows, :);
 nSubj = size(data,1);
 
 figure('Name','SubjectwiseRecall');
 hold on;
 
-% --- plot each subject's line ---
-for s = 1:nSubj
-    plot([1 2], data(s,:), '-o', ...
-        'Color', [0.75 0.75 0.75], ...
-        'MarkerFaceColor', [0.75 0.75 0.75], ...
-        'LineWidth', 1);
+if ~use_groups
+    % --- plot each subject's line ---
+    for s = 1:nSubj
+        plot([1 2], data(s,:), '-o', ...
+            'Color', [0.75 0.75 0.75], ...
+            'MarkerFaceColor', [0.75 0.75 0.75], ...
+            'LineWidth', 1);
+    end
+
+    % --- overlay mean ± SEM ---
+    meanVals = mean(data, 'omitnan');
+    steVals  = std(data, 'omitnan') ./ sqrt(nSubj);
+
+    errorbar(1:2, meanVals, steVals, '-o', ...
+        'Color', [0.8 0.4 0], ...
+        'MarkerFaceColor', [0.8 0.4 0], ...
+        'LineWidth', 2.5);
+
+    % --- aesthetics ---
+    xlim([0.8 2.2]);
+    xticks([1 2]);
+    xticklabels({phaseLabelA, phaseLabelB});
+    xlabel('Realigned phase bin');
+    ylabel('Average recall accuracy');
+    set(gca, 'FontSize', 14, 'FontName', 'Arial');
+    box off;
+
+else
+    plot_groups = all_subj_groups(valid_rows);
+    unique_groups = unique(plot_groups);
+    unique_groups = unique_groups(~ismissing(unique_groups));
+    nGroups = numel(unique_groups);
+
+    figure('Name','SubjectwiseRecall by group');
+
+    for g = 1:nGroups
+        subplot(1, nGroups, g); hold on;
+
+        this_group = unique_groups(g);
+        grp_idx = plot_groups == this_group;
+        grp_data = data(grp_idx, :);
+        nSubj = size(grp_data,1);
+
+        for s = 1:nSubj
+            plot([1 2], grp_data(s,:), '-o', ...
+                'Color', [0.75 0.75 0.75], ...
+                'MarkerFaceColor', [0.75 0.75 0.75], ...
+                'LineWidth', 1);
+        end
+
+        meanVals = mean(grp_data, 'omitnan');
+        steVals  = std(grp_data, 'omitnan') ./ sqrt(nSubj);
+
+        errorbar(1:2, meanVals, steVals, '-o', ...
+            'Color', [0.8 0.4 0], ...
+            'MarkerFaceColor', [0.8 0.4 0], ...
+            'LineWidth', 2.5);
+
+        xlim([0.8 2.2]);
+        xticks([1 2]);
+        xticklabels({phaseLabelA, phaseLabelB});
+        xlabel('Realigned phase bin');
+        ylabel('Average recall accuracy');
+        title(sprintf('%s (n = %d)\n%s = %.2f, %s = %.2f', ...
+            char(this_group), nSubj, phaseLabelA, meanVals(1), phaseLabelB, meanVals(2)));
+        set(gca, 'FontSize', 14, 'FontName', 'Arial');
+        box off;
+    end
 end
-
-% --- overlay mean ± SEM ---
-meanVals = mean(data, 'omitnan');
-steVals  = std(data, 'omitnan') ./ sqrt(nSubj);
-
-errorbar(1:2, meanVals, steVals, '-o', ...
-    'Color', [0.8 0.4 0], ...
-    'MarkerFaceColor', [0.8 0.4 0], ...
-    'LineWidth', 2.5);
-
-% --- aesthetics ---
-xlim([0.8 2.2]);
-xticks([1 2]);
-xticklabels({phaseLabelA, phaseLabelB});
-xlabel('Realigned phase bin');
-ylabel('Average recall accuracy');
-set(gca, 'FontSize', 14, 'FontName', 'Arial');
-box off;
 
 % Store
 saveas(gcf, fullfile(paths.outputs.multi_results, ['realigned-trial-accuracy-' defaults_subj.phase_condition fileExtFull '.jpg']));
