@@ -27,6 +27,8 @@ for s = 1:length(subject_codes)
     % points marked as 'outside' for all participants but not in the default
     if s == 1
         load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield]), 'leadfield');
+%         temp = load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield]), 'grid'); % test old grid
+%         leadfield = temp.grid;
     end
 
     % Load auditory if not an exception

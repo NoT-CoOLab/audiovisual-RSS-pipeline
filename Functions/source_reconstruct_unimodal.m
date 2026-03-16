@@ -61,6 +61,11 @@ for s = 1:length(subjects_to_process)
 
         load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.elec_aligned]), 'elec_ft');
         load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield]), 'leadfield');
+%         elec_ft = ft_convert_units(elec_ft, 'mm'); % TEMP
+%         load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield]), 'leadfield');
+%         temp = load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield]), 'grid');
+%         leadfield = temp.grid;
+%         leadfield = ft_convert_units(leadfield, 'mm');
 
 
         %% Loop through selected unimodal conditions
@@ -125,15 +130,15 @@ for s = 1:length(subjects_to_process)
                 leadfield_file    = fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield_scd '.mat']);
                 elec_file    = fullfile(paths_subj.derivative.eeg, [subj_code '_aud_elec_scd.mat']);
 
-                if exist(scd_file,'file') && exist(scd_fil_file,'file') && exist(leadfield_file,'file') && exist(elec_file,'file')
-
-                    load(scd_file,  'scd');
-                    load(scd_fil_file,  'scd_fil');
-                    load(leadfield_file, 'leadfield_scd');
-                    load(elec_file, 'elec_scd');
-
-                    fprintf('Loaded cached SCD aud files\n');
-                else
+%                 if exist(scd_file,'file') && exist(scd_fil_file,'file') && exist(leadfield_file,'file') && exist(elec_file,'file')
+% 
+%                     load(scd_file,  'scd');
+%                     load(scd_fil_file,  'scd_fil');
+%                     load(leadfield_file, 'leadfield_scd');
+%                     load(elec_file, 'elec_scd');
+% 
+%                     fprintf('Loaded cached SCD aud files\n');
+%                 else
                     % Compute Laplacian transformation of the sensor-level EEG data
                     cfg = [];
                     cfg.method = 'finite'; % was finite before, but Murzin uses splline
@@ -207,7 +212,7 @@ for s = 1:length(subjects_to_process)
                     saveas(f, fullfile(paths.outputs.uni_aud_scd, [subj_code '_aud_raw-scd.jpg']));
                     close(f);
 
-                end
+%                 end
 
                 %%  Select data for the beamformer
 
