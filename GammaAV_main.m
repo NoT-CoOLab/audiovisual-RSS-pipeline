@@ -58,10 +58,10 @@ defaults.vol = load(fullfile(paths.fieldtrip.headmodel, 'standard_bem'), 'vol');
 cfg = []; cfg.layout='biosemi128'; defaults.lay = ft_prepare_layout(cfg, []); clearvars cfg;
 defaults.atlas = ft_read_atlas(fullfile(paths.project_folder,'template','ROI_MNI_V4.nii'), 'format', 'aal', 'labelfile', fullfile(paths.project_folder,'template','ROI_MNI_V4.txt'));
 
-% Define gridpoints for the sourcemodel in mm
-defaults.grid.xgrid = -70 : 10 : 70;
-defaults.grid.ygrid = -100 : 10 : 70;
-defaults.grid.zgrid = -60 : 10 : 80;
+% Define gridpoints for the sourcemodel in cm - this includes more gridpoints than when creating in mm
+defaults.grid.xgrid = -7 : 1 : 7;
+defaults.grid.ygrid = -10 : 1 : 7;
+defaults.grid.zgrid = -6 : 1 : 8;
 
 % Define fiducials as MRI coordinates
 % Note: use ft_sourceplot([], defaults.mri.mri) to check the positions yourself (click on the fiducial points)
@@ -86,6 +86,7 @@ defaults.baseline = [-1.75 -0.25]; % timeband for baseline correction
 % Define processing options
 defaults.normalize = 'baseline'; % Normalization approach for all power and ITPC data: 'baseline', 'shuffle', or 'balanced' (see normalize_output())
 defaults.filter_uni = false; % boolean false/true: apply bandpass filter before beamformer in unimodal source localization? 
+defaults.phase_condition = '90_270'; % phases of interest
 
 % Define permutation parameters
 defaults.seed = 0; % default seed for reproducibility (an arbitrary number)
@@ -102,7 +103,7 @@ filenames.uni.preproc = '_unimodal_preprocessed'; % this assumes all unimodal co
 filenames.uni.source_power = '_power-source-norm-baseline'; % output of source_reconstruct_unimodal(), one per unimodal condition
 filenames.uni.source_itpc = '_itpc-source-norm-baseline'; % output of source_reconstruct_unimodal(), one per unimodal condition
 filenames.multi.preproc = '_multimodal-encoding_preprocessed'; % this assumes a file with only encoding data, not encoding + recall
-filenames.multi.source_ROIs = '_multimodal_sources-flipped_norm-baseline'; % this contains time-series data for each source-level ROI (vis, aud left, aud right)
+filenames.multi.source_ROIs = '_multimodal_ROIs-flipped_norm-baseline'; % this contains time-series data for each source-level ROI (vis, aud left, aud right), after sign-flipping
 filenames.elec_aligned = '_elec-mm'; % output of create_subject_headmodels()
 filenames.leadfield = '_leadfield'; % output of create_subject_headmodels()
 filenames.leadfield_scd = '_leadfield-scd'; % output of source_reconstruct_unimodal()
@@ -141,7 +142,7 @@ exceptions.conditions.uni.aud = {};
 create_subject_headmodels(paths, filenames, defaults, exceptions, trialcodes, subject_codes);
 
 % Source-reconstruct unimodal data (passive - can run in the background)
-source_reconstruct_unimodal(paths, filenames, defaults, exceptions, trialcodes, subject_codes, {'aud'});
+source_reconstruct_unimodal(paths, filenames, defaults, exceptions, trialcodes, subject_codes, []);
 
 % Get group-level voxels (interactive user input required)
 voxel_table = extract_unimodal_group_peak_voxels(paths, filenames, defaults, exceptions, subject_codes);

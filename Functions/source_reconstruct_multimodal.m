@@ -122,6 +122,7 @@ for s = 1:length(subjects_to_process)
         %% Plot the spatial filters
 
         % Create a dummy structure to plot the filters' spatial pattern
+        fil_dummy = {}; % reset after every iteration to accomodate different labels
         for i = 1:nr_channels
             fil_dummy.label{i,1} = preproc_data.label{i};
         end
@@ -158,7 +159,7 @@ for s = 1:length(subjects_to_process)
         cfg_topo.colorbar = 'yes';
 
         % Plot and store
-        if isequal(defaults.foi,4) % if theta, we double-check the time series
+        if defaults.foi < 8 % if theta, we double-check the time series
 
             f = figure('Name','Filters BEFORE flip','Color','w','Position',[200 100 1500 900]);
             tiledlayout(2,3,'Padding','compact','TileSpacing','compact');
@@ -215,36 +216,30 @@ for s = 1:length(subjects_to_process)
         end
 
         % Save the plot
-%         saveas(f, fullfile(paths.outputs.multi_before_flip, [subj_code '_filters_before-flip.jpg'])); % don't close this; needed for manual sign flip
+        saveas(f, fullfile(paths.outputs.multi_before_flip, [subj_code '_filters_before-flip.jpg'])); % don't close this; needed for manual sign flip
 
         %% Manual sign flipping
         
         % Pop-ups to ask user whether to flip or not
         if ~isfield(defaults,'aud_sources') || ~strcmp(defaults.aud_sources,'right_only')
-            flp_sign = ones(1,2);
-            choices = cell(1,2);
-            sign_prompt = {'Flip sign AUD. RIGHT?', 'Flip sign VISUAL?'};
-            for i = 1:length(flp_sign)
-                choice = questdlg(sign_prompt{i}, 'Decision', 'YES','NO','NO'); % default = "NO" = 1
-                choices{i} = choice;
-                if strcmp(choice,'YES')
-                    flp_sign(i) = -1;
-                end
-            end
-        else
-            flp_sign = ones(1,3);
-            choices = cell(1,3);
+            n_sources = 3;
             sign_prompt = {'Flip sign AUD. LEFT?', 'Flip sign AUD. RIGHT?', 'Flip sign VISUAL?'};
-            for i = 1:length(flp_sign)
-                choice = questdlg(sign_prompt{i}, 'Decision', 'YES','NO','NO'); % default = "NO" = 1
-                choices{i} = choice;
-                if strcmp(choice,'YES')
-                    flp_sign(i) = -1;
-                end
+        else
+            n_sources = 2;
+            sign_prompt = {'Flip sign AUD. RIGHT?', 'Flip sign VISUAL?'};
+        end
+
+        flp_sign = ones(1,n_sources);
+        choices = cell(1,n_sources);
+        for i = 1:length(flp_sign)
+            choice = questdlg(sign_prompt{i}, 'Decision', 'YES','NO','NO'); % default = "NO" = 1
+            choices{i} = choice;
+            if strcmp(choice,'YES')
+                flp_sign(i) = -1;
             end
         end
 
-        % Apply the new signs to the trial data
+        % Apply the new signs to the trial data - ROI sources 
         for j = 1:numel(source_ROI_vis.trial)
             if ~isfield(defaults,'aud_sources') || ~strcmp(defaults.aud_sources,'right_only')
                 source_ROI_aud_left.trial{j} = source_ROI_aud_left.trial{j} * flp_sign(1);
@@ -257,7 +252,7 @@ for s = 1:length(subjects_to_process)
 
 
         %% Replot after sign flip
-        if isequal(defaults.foi,4)
+        if defaults.foi < 8 % for theta
 
             f = figure('Name','Filters AFTER flip','Color','w','Position',[200 100 1500 900]);
             tiledlayout(2,3,'Padding','compact','TileSpacing','compact');
@@ -319,7 +314,7 @@ for s = 1:length(subjects_to_process)
 
         end
         
-        saveas(f, fullfile(paths.outputs.multi_after_flip, [subj_code '_filters_after-flip.jpg'])); % don't close this; needed for manual sign flip
+        saveas(f, fullfile(paths.outputs.multi_after_flip, [subj_code '_filters_after-flip.jpg'])); % log flip decisions
 
         % Save the source-level, flipped data for each ROI
         save(fullfile(paths_subj.derivative.eeg, [subj_code filenames.multi.source_ROIs]), 'source_ROI_aud_left','source_ROI_aud_right', 'source_ROI_vis');
