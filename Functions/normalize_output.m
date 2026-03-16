@@ -167,7 +167,7 @@ elseif strcmp(normalize, 'balanced')
 
         % Normalize true output by shuffled output and store
         output_jittered{iter} = (output_true - output_jittered_temp) ./ output_jittered_temp; % A./B divides each element of A by B (if an integer) or the corresponding element of B (if an array of the same size)
-
+    
     end
     
     % Average control across iterations

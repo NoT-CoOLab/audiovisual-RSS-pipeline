@@ -416,8 +416,8 @@ sample_freq = source_ROI_vis.fsample;
 %% Plot: 0º and 90º bins
 
 % Define consistent aesthetics
-colors.vis = [0.8 0.4 0];
-colors.aud = [0 0.45 0.7];
+colors.vis = [0.8 0.4 0]; % orange
+colors.aud = [0 0.45 0.7]; % blue
 colors.zoom = [0.8 0.8 0.8];
 colors.hist = [0.8 0.6 0.7];
 limits.fullERP.x = [0.5 2.5];

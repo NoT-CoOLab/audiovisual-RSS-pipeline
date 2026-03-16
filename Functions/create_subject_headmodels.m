@@ -133,35 +133,42 @@ for s = 1:length(subjects_to_process)
 
     %% Prepare the subject-specific grid used for source reconstruction
 
-    % Define the gridpoints
+    % Convert BEM and elec to cm to match grid
+    vol_cm = ft_convert_units(defaults.vol.vol, 'cm');
+    elec_ft_cm = ft_convert_units(elec_ft, 'cm');
+
+    % Define the gridpoints in cm
     cfg              = [];
     cfg.xgrid   = defaults.grid.xgrid; 
     cfg.ygrid   = defaults.grid.ygrid; 
     cfg.zgrid   = defaults.grid.zgrid; 
-    cfg.headmodel    = defaults.vol.vol;
-    cfg.elec         = elec_ft;
+    cfg.headmodel    = vol_cm;
+    cfg.elec         = elec_ft_cm;
     grid_sourcemodel = ft_prepare_sourcemodel(cfg);
 
 
-    % Optional: visualize modeled gridpoints inside the brain
-    % figure;
-    % ft_plot_mesh(grid_sourcemodel.pos(grid_sourcemodel.inside,:))
-    % ft_plot_mesh(defaults.vol.vol.bnd(1), 'facecolor',[0.2 0.2 0.2], 'facealpha', 0.3, 'edgecolor', [1 1 1], 'edgealpha', 0.05);
-    % ft_plot_mesh(defaults.vol.vol.bnd(2),'edgecolor','none','facealpha',0.4);
-    % ft_plot_mesh(defaults.vol.vol.bnd(3),'edgecolor','none','facecolor',[0.4 0.6 0.4],'facealpha',0.6);
+%     Optional: visualize modeled gridpoints inside the brain
+%     figure;
+%     ft_plot_mesh(grid_sourcemodel.pos(grid_sourcemodel.inside,:))
+%     ft_plot_mesh(vol_cm.bnd(1), 'facecolor',[0.2 0.2 0.2], 'facealpha', 0.3, 'edgecolor', [1 1 1], 'edgealpha', 0.05);
+%     ft_plot_mesh(vol_cm.bnd(2),'edgecolor','none','facealpha',0.4);
+%     ft_plot_mesh(vol_cm.bnd(3),'edgecolor','none','facecolor',[0.4 0.6 0.4],'facealpha',0.6);
 
 
     %% Prepare the leadfield
 
     cfg              = [];
     cfg.sourcemodel  = grid_sourcemodel; 
-    cfg.headmodel    = defaults.vol.vol;
-    cfg.elec         = elec_ft;
+    cfg.headmodel    = vol_cm;
+    cfg.elec         = elec_ft_cm;
     cfg.channel      = preproc_data.label;  % explicit, to lock ordering
     leadfield        = ft_prepare_leadfield(cfg, preproc_data); 
 
+    % Now convert the leadfield grid to cm to match further analyses
+    leadfield = ft_convert_units(leadfield, 'mm');
 
-    %% Save subject-specific variables
+
+    %% Save subject-specific variables (in mm)
     save(fullfile(paths_subj.derivative.eeg, [subj_code filenames.elec_aligned]), 'elec_ft') 
     save(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield]), 'leadfield')
 
