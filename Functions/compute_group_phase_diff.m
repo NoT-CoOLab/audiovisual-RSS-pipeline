@@ -35,8 +35,8 @@ unwrapped_vis = unwrap(instantaneous_vis);
 unwrapped_aud = unwrap(instantaneous_aud);
 
 % Select trial timepoints of interest: 1.5 - 3.5 because the data start at -1 
-t0 = floor(sample_freq*1.5)+1; % from... % TODO (@Danying): why +1?
-t1 = floor(sample_freq*3.5)+1; % ...to % TODO (@Danying): why +1?
+t0 = floor(sample_freq*1.5)+1; % from... % Ensure "floor" gets a timepoint after 1.5
+t1 = floor(sample_freq*3.5)+1; % ...to 
 
 % Unwrapped phase difference between visual and auditory
 % Note: That V-A is correct for a visual cue group was confirmed through a simulation

@@ -38,7 +38,7 @@ ERP.elec = elec;
 % Apply LCMV beamformer
 cfg                   = []; 
 cfg.method            = 'lcmv';
-cfg.grid              = grid;
+cfg.sourcemodel       = grid;
 cfg.headmodel         = vol;
 cfg.elec              = elec; 
 if ~isempty(ch_subset)

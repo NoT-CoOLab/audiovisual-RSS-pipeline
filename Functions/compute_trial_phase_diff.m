@@ -17,11 +17,19 @@ function output = compute_trial_phase_diff(source_aud_angle, source_vis_angle, d
 
 % Select trials for correct or incorrect responses only, as indicated
 cfg = [];
-cfg.trials = find(cell2mat(cellfun(@(x) x.sme == trialcodes.beh.(response) , source_aud_angle.trialinfo, 'UniformOutput', false)));
+if iscell(source_aud_angle.trialinfo)
+    cfg.trials = find(cell2mat(cellfun(@(x) x.sme == trialcodes.beh.(response) , source_aud_angle.trialinfo, 'UniformOutput', false)));
+else
+    cfg.trials = find(source_aud_angle.trialinfo(:,defaults.beh_trialinfo) == trialcodes.beh.(response));
+end
 cfg.latency = defaults.trial_buffered;
 source_aud_angle_subset = ft_selectdata(cfg,source_aud_angle);
 source_vis_angle_subset = ft_selectdata(cfg,source_vis_angle);
-trial_nrs = cell2mat(cellfun(@(x) x.trialnum , source_aud_angle_subset.trialinfo, 'UniformOutput', false)); % The number assigned to each trial
+if iscell(source_aud_angle.trialinfo)
+    trial_nrs = cell2mat(cellfun(@(x) x.trialnum , source_aud_angle_subset.trialinfo, 'UniformOutput', false)); % The number assigned to each trial
+else
+    trial_nrs = source_aud_angle_subset.trialinfo(:,defaults.pair_trialinfo); % The number assigned to each trial
+end
 
 % Get angle data
 aud_angles = source_aud_angle_subset.trial;
@@ -38,8 +46,8 @@ rayleigh_p = zeros(nr_of_trials, 1);
 
 % Select trial timepoints of interest: 1.5 - 3.5 because the data start at -1 
 sample_freq = source_vis_angle.fsample;
-t0 = floor(sample_freq*1.5)+1; % from... % TODO (@Danying): why +1?
-t1 = floor(sample_freq*3.5)+1; % ...to % TODO (@Danying): why +1?
+t0 = floor(sample_freq*1.5)+1; % from...
+t1 = floor(sample_freq*3.5)+1; % ...to 
 
 for t = 1:nr_of_trials
     % Unwrap phase angles - necessary to compute the mean phase angles per trial

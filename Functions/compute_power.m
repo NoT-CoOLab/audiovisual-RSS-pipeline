@@ -13,34 +13,31 @@ function power = compute_power(data, defaults, avg_trials, avg_time_freq)
 
 %% Compute evoked power for the broader frequency and time range
 
+cfg = [];
+
 % If the evoked power should be computed for the ERP, timelock the data first
 if avg_trials==true
-    cfg = [];
-    cfg.latency = defaults.trial_buffered;
-    data = ft_timelockanalysis(cfg, data);
-end
-
-% Define times and frequencies of interest
-cfg = [];
-cfg.output = 'pow';
-cfg.toi = defaults.toi_steps_pow_itpc;
-cfg.foi = defaults.foi_steps_pow_itpc;
-
-if avg_trials==false
+    data = ft_timelockanalysis([], data);
+else
     cfg.keeptrials = 'yes';
 end
 
+% Define times and frequencies of interest
+cfg.output = 'pow';
+cfg.toi = defaults.toi_steps_pow_itpc;
+cfg.foi = defaults.foi_steps_pow_itpc;
+cfg.pad = 'maxperlen';  % default
+
 if defaults.foi < 8.0 % for theta: morlet wavelets
     cfg.method = 'wavelet';
-    cfg.width = 7;
+    cfg.width = 5;
     cfg.precision = 'single';  
 else % above (e.g., gamma): multitaper
     cfg.method = 'mtmconvol';
     window = 1.0;
     cfg.t_ftimwin = window * ones(size(cfg.foi)); % 1 s windows
-    cfg.tapsmofrq = 1; % TODO: check why only one taper
+    cfg.tapsmofrq = 1; 
     cfg.taper = 'dpss';
-    cfg.pad = 'maxperlen';  % default
     cfg.precision = 'single'; % save memory
 end
 

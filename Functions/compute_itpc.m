@@ -17,12 +17,12 @@ cfg.foi= defaults.foi_steps_pow_itpc;
 
 if defaults.foi < 8.0 % for theta: morlet wavelets
     cfg.method = 'wavelet';
-    cfg.width = 7;
+    cfg.width = 5;
 else % for gamma: multitaper
     cfg.method='mtmconvol';
     window = 1.0;
     cfg.t_ftimwin = window * ones(size(cfg.foi)); % 1 s windows
-    cfg.tapsmofrq = 1; % TODO: check why only one taper
+    cfg.tapsmofrq = 1; % Multitaper usually smooths across frequency bands, but here, we only care about a narrow frequency-band; the Fieldtrip warning can be safely ignored
     cfg.taper = 'dpss';
 end
 
@@ -36,7 +36,7 @@ itpc.time      = freq.time;
 itpc.dimord    = 'chan_freq_time';
 tfdata=freq.fourierspctrm;
 phase_angle=tfdata./abs(tfdata);
-itpc.itpc=squeeze(abs(mean(phase_angle,1))); % TODO: check why mean and not sum
+itpc.itpc=squeeze(abs(mean(phase_angle,1))); 
 
 % Force into correct dimord, if ITPC was computed for only one channel/source
 if (ndims(itpc.itpc) < 3) && (length(itpc.label) == 1)

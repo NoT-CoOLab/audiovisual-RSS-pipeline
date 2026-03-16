@@ -9,6 +9,7 @@ function [cleaned, electrodes_to_remove] = handle_exception_digitize(exceptions,
 % 
 % Outputs:
 %   cleaned (struct): The data_or_elec without the bad electrodes
+%   electrodes_to_remove (cell array): The bad electrode labels, to later remove them from preproc data if the input was elec
 
 % Check if the input is a data or elec structure
 if isfield(data_or_elec, 'fsample') % this assumes only a data structure has an fsample field

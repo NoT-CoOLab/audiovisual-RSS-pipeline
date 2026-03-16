@@ -1,4 +1,4 @@
-    function qc_headmodel_p1(paths, subj_code, preproc_data, defaults, elec_ft, grid, grid_sourcemodel, vol_cm)
+    function qc_headmodel_p1(paths, subj_code, preproc_data, defaults, elec_ft, leadfield, grid_sourcemodel, vol)
     % Quick P1 sanity check after electrode alignment.
     %
     % This helper is meant as a *sanity check* after the manual electrodes realignment.
@@ -9,9 +9,9 @@
     %   4) Do an LCMV beamformer source reconstruction in that window and
     %   save a plot (script adapted from Sebastian Michelmann)
     
-    p1_win = [0.05 0.13]; % define a window for p1
-    control_win = [-0.13 -0.05]; % control time slice for P1-vs-pre comparison
-    bsl_win = [-1 0]; % baseline window
+    p1_win = [0.09 0.11]; % define a window for p1
+    control_win  =  [-0.11 -0.09]; % control time slice for P1-vs-pre comparison
+    bsl_win = [-0.1 -0.05]; % baseline window
 
     cfg = [];
     cfg.keeptrials = 'no';
@@ -26,7 +26,6 @@
     t = tl_roi.time;
     y = mean(tl_roi.avg, 1);   % average across ROI channels
     
-    % Plot: Sensor-lvl avg of A-channels' time series (more posterior; too many channels?)
     fig = figure;
     plot(t, y, 'LineWidth', 1.5);
     xline(0, '--');
@@ -34,7 +33,7 @@
     xlabel('Time (s)');
     ylabel('Amplitude');
     yl = ylim;
-    xlim([-0.5 0.5]);
+    xlim([0 0.4]);
     text(mean(p1_win), yl(2), sprintf('P1: %.0f–%.0f ms', p1_win(1)*1000, p1_win(2)*1000), ...
         'VerticalAlignment','top','HorizontalAlignment','center');
     
@@ -42,7 +41,6 @@
     saveas(fig, fullfile(paths.outputs.headmodel, [subj_code '_ERP_Achans.png']));
     close(fig);
     
-    % Plot: topography of avg time series (all sensors), in P1 window
     cfg = [];
     cfg.xlim = p1_win;
     cfg.layout = defaults.lay;
@@ -54,7 +52,6 @@
     close(fig);
     
     %% LCMV source reconstruction around P1 (sanity check)
-    leadfield = grid; % I find it confusing otherwise
 
     cfg = [];
     cfg.latency = [-0.2 0.2];
@@ -74,11 +71,10 @@
     tl_cov             = ft_timelockanalysis(cfg, dat);
 
     % LCMV beamformer
-    % NOTE: here, using cm!
     cfg = [];
     cfg.method              = 'lcmv';
-    cfg.grid                = leadfield; % leadfield created from create_subject_headmodels
-    cfg.headmodel           = vol_cm;
+    cfg.sourcemodel         = leadfield; % leadfield created from create_subject_headmodels
+    cfg.headmodel           = vol;
     cfg.elec                = elec_ft;
     cfg.channel             = tl_cov.label;
     cfg.lcmv.keepfilter     = 'yes';
@@ -199,20 +195,21 @@
     cfg.numdipoles = 1;
     cfg.gridsearch = 'yes';
     cfg.sourcemodel = grid_sourcemodel;
-    cfg.headmodel  = vol_cm;
+    cfg.headmodel  = vol;
     cfg.elec       = elec_ft;
     cfg.channel    = tl_p1.label;
     dip = ft_dipolefitting(cfg, tl_p1);
 
     % plot dipole + electrodes + head surface
-    fig = figure; hold on;
     try
-        ft_plot_vol(vol_cm, 'facecolor', 'none'); hold on;
+        fig = figure;
+        ft_plot_vol(vol, 'facecolor', 'none'); hold on;
         ft_plot_sens(elec_ft, 'style', 'k.');
         ft_plot_dipole(dip.dip.pos, dip.dip.mom, 'color', 'r');
         view([0 0 1]); camlight;
         title(sprintf('%s P1 dipole fit', subj_code));
     catch
+        fig = figure; hold on;
         ft_plot_mesh(vol_cm.bnd(1), 'facecolor', 'none');
         ft_plot_sens(elec_ft, 'style', 'k.');
         ft_plot_dipole(dip.dip.pos, dip.dip.mom, 'color', 'r');

@@ -7,7 +7,7 @@ function source_reconstruct_multimodal(paths, filenames, defaults, exceptions, v
 %
 % Inputs:
 %   paths (struct): Study-specific paths, including .fieldtrip.headmodel, .data.derivative
-%   filenames (struct): Study-specific filenames, including .elec_aligned, .leadfield, .leasfield_sl, .multi.preproc, .multi.source_ROIs
+%   filenames (struct): Study-specific filenames, including .elec_aligned, .leadfield, .leadfield_scd, .multi.preproc, .multi.source_ROIs
 %   defaults (struct): Default project parameters including .foi, .lcmv_bandpass_freqs, .lay, .vol
 %   exceptions (struct): Study-specific exceptions, including .digitize
 %   voxel_table (table): Output of extract_unimodal_group_peak_voxels()
@@ -30,6 +30,8 @@ paths.outputs.multi_after_flip = setup_dir(fullfile(paths.outputs.multi, 'sign-f
 
 % To catch any errors
 subjects_failed = [];
+fail_report = struct('subj', {}, 'cond', {}, 'identifier', {}, 'message', {}, 'file', {}, 'line', {}, 'name', {});
+cond = ""; 
 
 for s = 1:length(subjects_to_process)
 
@@ -43,8 +45,8 @@ for s = 1:length(subjects_to_process)
 
         % Load outputs from source_reconstruct_unimodal()
         load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.elec_aligned]), 'elec_ft');
-        load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield]), 'grid');
-        load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield_sl]), 'grid_sl');
+        load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield]), 'leadfield');
+        load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield_scd]), 'leadfield_scd');
 
         % Load preprocessed data for multimodal encoding
         preproc_data = load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.multi.preproc])); % filenames.multi.preproc must refer to encoding data only!
@@ -52,22 +54,24 @@ for s = 1:length(subjects_to_process)
         preproc_data = preproc_data.(fieldname_data{1}); % handle potentially different names of the stored variable
 
         % Exception: remove wrongly digitized electrodes from the data structure, if any
-        preproc_data = handle_exception_digitize(exceptions, subj_code, preproc_data);
+        [preproc_data, ~] = handle_exception_digitize(exceptions, subj_code, preproc_data);
 
         % Get (remaining) nr of channels
         nr_channels = numel(preproc_data.label);
 
 
         %% Bandpass-filter the data in case of a gamma-band stimulation frequency
-        % TODO (@Danying): what's the approach for theta? with/without bandpass filter and if so, which bandwidth?
-        if defaults.foi > 30
+        
+        % If a frequency band is defined, filter the data before beamforming 
+        if isfield(defaults,'lcmv_bandpass_freqs') && (numel(defaults.lcmv_bandpass_freqs) == 2)
             cfg = [];
             cfg.bpfilter = 'yes';
             cfg.bpfreq = defaults.lcmv_bandpass_freqs;
             cfg.bpfilttype = 'fir';
-            preproc_data_fil = ft_preprocessing(cfg,preproc_data);
+            preproc_data_fil = ft_preprocessing(cfg, preproc_data);
+        else
+            preproc_data_fil = preproc_data;
         end
-
 
         %% Reconstruct data at auditory ROIs
         % Following the approach by Murzin et al. (2013) - additional bandpass filter and hemisphere separation to reconstruct
@@ -77,36 +81,41 @@ for s = 1:length(subjects_to_process)
         cfg = [];
         cfg.method = 'finite';
         cfg.elec = ft_convert_units(elec_ft,'mm');
-        scd = ft_scalpcurrentdensity(cfg,preproc_data); % for final output
+        scd = ft_scalpcurrentdensity(cfg,preproc_data); % for final output; Warning about uV and mm can be safely ignored (if in doubt, check the preproc data is in uV)
         scd_fil = ft_scalpcurrentdensity(cfg,preproc_data_fil); % to enhance beamformer
 
         % Beamformer - left hemisphere
-        subset_left = defaults.lay.pos(1:nr_channels,1)<=0;
-        [source_trials_aud_left, filters_aud_left] = beamformer(scd, scd_fil, elec_ft, grid_sl, defaults.vol.vol, subset_left);
+        if ~isfield(defaults,'aud_sources') || ~strcmp(defaults.aud_sources,'right_only')
+            subset_left = defaults.lay.pos(1:nr_channels,1)<=0;
+            [source_trials_aud_left, filters_aud_left] = beamformer(scd, scd_fil, elec_ft, leadfield_scd, defaults.vol.vol, subset_left);
+            
+            % Get reconstructed multimodal time-series data at the left aud ROI voxel
+            cfg = [];
+            cfg.channel = sum(leadfield_scd.inside(1:voxel_table.Voxel_Left));
+            source_ROI_aud_left = ft_selectdata(cfg, source_trials_aud_left);
+        else
+            source_ROI_aud_left = []; % placeholder so save() doesn't error
+            fprintf('Skipping left auditory source (defaults.aud_sources = right_only)\n');
+        end
 
         % Beamformer - right hemisphere
         subset_right = defaults.lay.pos(1:nr_channels,1)>=0;
-        [source_trials_aud_right, filters_aud_right] = beamformer(scd, scd_fil, elec_ft, grid_sl, defaults.vol.vol, subset_right);
-
-        % Get reconstructed multimodal time-series data at the left aud ROI voxel
-        cfg = [];
-        cfg.channel = sum(grid_sl.inside(1:voxel_table.Voxel_Left)); % previously identified group level peak voxel (aud left)
-        source_ROI_aud_left = ft_selectdata(cfg, source_trials_aud_left);
+        [source_trials_aud_right, filters_aud_right] = beamformer(scd, scd_fil, elec_ft, leadfield_scd, defaults.vol.vol, subset_right);
 
         % Get reconstructed multimodal time-series data at the right aud ROI voxel
         cfg = [];
-        cfg.channel = sum(grid_sl.inside(1:voxel_table.Voxel_Right)); 
+        cfg.channel = sum(leadfield_scd.inside(1:voxel_table.Voxel_Right)); 
         source_ROI_aud_right = ft_selectdata(cfg, source_trials_aud_right); % previously identified group level peak voxel (aud right)
 
 
         %% Reconstruct data at visual ROI
 
         % Beamformer - both hemispheres together
-        [source_trials_vis, filters_vis] = beamformer(preproc_data, preproc_data_fil, elec_ft, grid, defaults.vol.vol, []);
+        [source_trials_vis, filters_vis] = beamformer(preproc_data, preproc_data_fil, elec_ft, leadfield, defaults.vol.vol, []);
     
         % Get reconstructed multimodal time-series data at the visual ROI voxel
         cfg = [];
-        cfg.channel = sum(grid.inside(1:voxel_table.Voxel_Visual)); % TODO (@Viktor): I did not subtract 1 from the voxel number, because the same grid (not the default) was used here and in extract_unimodal_group_peak_voxels(). Please confirm if this is correct
+        cfg.channel = sum(leadfield.inside(1:voxel_table.Voxel_Visual)); 
         source_ROI_vis = ft_selectdata(cfg, source_trials_vis); % previously identified group level peak voxel (aud right)
 
 
@@ -121,20 +130,22 @@ for s = 1:length(subjects_to_process)
         fil_dummy.time = 1.5;
 
         % Aud left
-        fil_plot_aud_left = fil_dummy;
-        fil_plot_aud_left.powspctrm(subset_left,1) = transpose(filters_aud_left(sum(grid.inside(1:voxel_table.Voxel_Left)),:));
-        fil_plot_aud_left.powspctrm(~subset_left,1) = NaN;
-        fil_plot_aud_left.powspctrm = smoothdata(fil_plot_aud_left.powspctrm, 'gaussian', 3); % smoothed plot
+        if ~isfield(defaults,'aud_sources') || ~strcmp(defaults.aud_sources,'right_only')
+            fil_plot_aud_left = fil_dummy;
+            fil_plot_aud_left.powspctrm(subset_left,1) = transpose(filters_aud_left(sum(leadfield_scd.inside(1:voxel_table.Voxel_Left)),:));
+            fil_plot_aud_left.powspctrm(~subset_left,1) = NaN;
+            fil_plot_aud_left.powspctrm = smoothdata(fil_plot_aud_left.powspctrm, 'gaussian', 3); % smoothed plot
+        end
 
         % Aud right
         fil_plot_aud_right = fil_dummy;
-        fil_plot_aud_right.powspctrm(subset_right,1) = transpose(filters_aud_right(sum(grid.inside(1:voxel_table.Voxel_Right)),:));
+        fil_plot_aud_right.powspctrm(subset_right,1) = transpose(filters_aud_right(sum(leadfield_scd.inside(1:voxel_table.Voxel_Right)),:));
         fil_plot_aud_right.powspctrm(~subset_right,1) = NaN;
         fil_plot_aud_right.powspctrm = smoothdata(fil_plot_aud_right.powspctrm, 'gaussian', 3); % smoothed plot
 
         % Visual
         fil_plot_vis = fil_dummy;
-        fil_plot_vis.powspctrm = transpose(filters_vis(sum(grid.inside(1:voxel_table.Voxel_Visual)),:));
+        fil_plot_vis.powspctrm = transpose(filters_vis(sum(leadfield.inside(1:voxel_table.Voxel_Visual)),:));
         fil_plot_vis.powspctrm = smoothdata(fil_plot_vis.powspctrm, 'gaussian', 3); % smoothed plot
 
         % Plot configuration (same for all)
@@ -142,109 +153,217 @@ for s = 1:length(subjects_to_process)
         cfg_topo.layout = defaults.lay.cfg.layout;
         cfg_topo.parameter = 'powspctrm';
         cfg_topo.colormap = 'jet';
-        cfg_topo.marker = 'on';
-        cfg_topo.electrodes = 'labels';
+        cfg_topo.marker = 'labels';
         cfg_topo.comment = 'no';
         cfg_topo.colorbar = 'yes';
 
         % Plot and store
-        f = figure(Name='Filters BEFORE flip');
-        f.Position = [200 300 1500 700];
-    
-        ax1 = subplot(1,3,1);
-        title('Filters AUD LEFT (original)');
-        cfg_topo.figure = ax1;
-        ft_topoplotTFR(cfg_topo, fil_plot_aud_left);
+        if isequal(defaults.foi,4) % if theta, we double-check the time series
 
-        ax2 = subplot(1,3,2);
-        title('Filters AUD RIGHT (original)');
-        cfg_topo.figure = ax2;
-        ft_topoplotTFR(cfg_topo, fil_plot_aud_right);
+            f = figure('Name','Filters BEFORE flip','Color','w','Position',[200 100 1500 900]);
+            tiledlayout(2,3,'Padding','compact','TileSpacing','compact');
 
-        ax3 = subplot(1,3,3);
-        title('Filters VIS (original)');
-        cfg_topo.figure = ax3;
-        ft_topoplotTFR(cfg_topo, fil_plot_vis);
+            if ~isfield(defaults,'aud_sources') || ~strcmp(defaults.aud_sources,'right_only')
+                ax1 = nexttile(1);
+                title('Filters AUD LEFT (original)');
+                cfg_topo.figure = ax1;
+                ft_topoplotTFR(cfg_topo, fil_plot_aud_left);
+            end
+
+            ax2 = nexttile(2);
+            title('Filters AUD RIGHT (original)');
+            cfg_topo.figure = ax2;
+            ft_topoplotTFR(cfg_topo, fil_plot_aud_right);
+
+            ax3 = nexttile(3);
+            title('Filters VIS (original)');
+            cfg_topo.figure = ax3;
+            ft_topoplotTFR(cfg_topo, fil_plot_vis);
+
+            % time series row
+            ax4 = nexttile([1 3]); % span bottom row
+            if ~isfield(defaults,'aud_sources') || ~strcmp(defaults.aud_sources,'right_only')
+                plot_source_time_series(subj_code, defaults, ...
+                    source_ROI_aud_left, source_ROI_aud_right, source_ROI_vis, ...
+                    0, 'before realign', ax4);
+            else
+                plot_source_time_series(subj_code, defaults, ...
+                    source_ROI_aud_right, source_ROI_aud_right, source_ROI_vis, ...
+                    0, 'before realign', ax4);
+            end
+
+        else
+
+            f = figure('Name','Filters BEFORE flip');
+            f.Position = [200 300 1500 700];
+
+            ax1 = subplot(1,3,1);
+            title('Filters AUD LEFT (original)');
+            cfg_topo.figure = ax1;
+            ft_topoplotTFR(cfg_topo, fil_plot_aud_left);
+
+            ax2 = subplot(1,3,2);
+            title('Filters AUD RIGHT (original)');
+            cfg_topo.figure = ax2;
+            ft_topoplotTFR(cfg_topo, fil_plot_aud_right);
+
+            ax3 = subplot(1,3,3);
+            title('Filters VIS (original)');
+            cfg_topo.figure = ax3;
+            ft_topoplotTFR(cfg_topo, fil_plot_vis);
+
+        end
 
         % Save the plot
 %         saveas(f, fullfile(paths.outputs.multi_before_flip, [subj_code '_filters_before-flip.jpg'])); % don't close this; needed for manual sign flip
 
-        % Plot the time series (only relevant for theta)
-        if defaults.foi < 8.0
-            plot_source_time_series(subj_code, defaults, source_ROI_aud_left, source_ROI_aud_right, source_ROI_vis, 90, 'before realign');
-        end
-
         %% Manual sign flipping
         
         % Pop-ups to ask user whether to flip or not
-        flp_sign = ones(1,3); 
-        choices = cell(1,3);
-        sign_prompt = {'Flip sign AUD. LEFT?', 'Flip sign AUD. RIGHT?', 'Flip sign VISUAL?'};
-        for i = 1:length(flp_sign)
-            choice = questdlg(sign_prompt{i}, 'Decision', 'YES','NO','NO'); % default = "NO" = 1
-            choices{i} = choice;
-            if strcmp(choice,'YES')
-                flp_sign(i) = -1;
+        if ~isfield(defaults,'aud_sources') || ~strcmp(defaults.aud_sources,'right_only')
+            flp_sign = ones(1,2);
+            choices = cell(1,2);
+            sign_prompt = {'Flip sign AUD. RIGHT?', 'Flip sign VISUAL?'};
+            for i = 1:length(flp_sign)
+                choice = questdlg(sign_prompt{i}, 'Decision', 'YES','NO','NO'); % default = "NO" = 1
+                choices{i} = choice;
+                if strcmp(choice,'YES')
+                    flp_sign(i) = -1;
+                end
+            end
+        else
+            flp_sign = ones(1,3);
+            choices = cell(1,3);
+            sign_prompt = {'Flip sign AUD. LEFT?', 'Flip sign AUD. RIGHT?', 'Flip sign VISUAL?'};
+            for i = 1:length(flp_sign)
+                choice = questdlg(sign_prompt{i}, 'Decision', 'YES','NO','NO'); % default = "NO" = 1
+                choices{i} = choice;
+                if strcmp(choice,'YES')
+                    flp_sign(i) = -1;
+                end
             end
         end
 
         % Apply the new signs to the trial data
         for j = 1:numel(source_ROI_vis.trial)
-            source_ROI_aud_left.trial{j} = source_ROI_aud_left.trial{j}*flp_sign(1); 
-            source_ROI_aud_right.trial{j} = source_ROI_aud_right.trial{j}*flp_sign(2); 
-            source_ROI_vis.trial{j} = source_ROI_vis.trial{j}*flp_sign(3);
+            if ~isfield(defaults,'aud_sources') || ~strcmp(defaults.aud_sources,'right_only')
+                source_ROI_aud_left.trial{j} = source_ROI_aud_left.trial{j} * flp_sign(1);
+            end
+            source_ROI_aud_right.trial{j} = source_ROI_aud_right.trial{j} * flp_sign(2);
+            source_ROI_vis.trial{j} = source_ROI_vis.trial{j} * flp_sign(3);
         end
 
         close all; 
 
 
         %% Replot after sign flip
+        if isequal(defaults.foi,4)
 
-        f = figure(Name='Filters AFTER flip');
-        f.Position = [200 300 1500 700];
-    
-        ax1 = subplot(1,3,1);
-        title(sprintf('Filters AUD LEFT (flipped - %s)', choices{1,1}));
-        cfg_topo.figure = ax1;
-        fil_plot_aud_left.powspctrm = fil_plot_aud_left.powspctrm * flp_sign(1);
-        ft_topoplotTFR(cfg_topo, fil_plot_aud_left);
+            f = figure('Name','Filters AFTER flip','Color','w','Position',[200 100 1500 900]);
+            tiledlayout(2,3,'Padding','compact','TileSpacing','compact');
 
-        ax2 = subplot(1,3,2);
-        title(sprintf('Filters AUD RIGHT (flipped - %s)', choices{1,2}));
-        cfg_topo.figure = ax2;
-        fil_plot_aud_right.powspctrm = fil_plot_aud_right.powspctrm * flp_sign(2);
-        ft_topoplotTFR(cfg_topo, fil_plot_aud_right);
+             if ~isfield(defaults,'aud_sources') || ~strcmp(defaults.aud_sources,'right_only')
+                ax1 = nexttile(1);   % or subplot(1,3,1) for the non-theta branch
+                title(sprintf('Filters AUD LEFT (flipped - %s)', choices{1,1}));
+                cfg_topo.figure = ax1;
+                fil_plot_aud_left.powspctrm = fil_plot_aud_left.powspctrm * flp_sign(1);
+                ft_topoplotTFR(cfg_topo, fil_plot_aud_left);
+            end
 
-        ax3 = subplot(1,3,3);
-        title(sprintf('Filters VIS (flipped - %s)', choices{1,3}));
-        cfg_topo.figure = ax3;
-        fil_plot_vis.powspctrm = fil_plot_vis.powspctrm * flp_sign(3);
-        ft_topoplotTFR(cfg_topo, fil_plot_vis);
+            ax2 = nexttile(2);
+            title(sprintf('Filters AUD RIGHT (flipped - %s)', choices{1,2}));
+            cfg_topo.figure = ax2;
+            fil_plot_aud_right.powspctrm = fil_plot_aud_right.powspctrm * flp_sign(2);
+            ft_topoplotTFR(cfg_topo, fil_plot_aud_right);
 
-        % Save the plot
-        saveas(f, fullfile(paths.outputs.multi_after_flip, [subj_code '_filters_after-flip.jpg'])); % don't close this; needed for manual sign flip
+            ax3 = nexttile(3);
+            title(sprintf('Filters VIS (flipped - %s)', choices{1,3}));
+            cfg_topo.figure = ax3;
+            fil_plot_vis.powspctrm = fil_plot_vis.powspctrm * flp_sign(3);
+            ft_topoplotTFR(cfg_topo, fil_plot_vis);
 
-        % Plot the flipped time series (only relevant for theta)
-        if defaults.foi < 8.0
-            plot_source_time_series(subj_code, defaults, source_ROI_aud_left, source_ROI_aud_right, source_ROI_vis, 90, 'after realign');
+            % bottom row: time series
+            ax4 = nexttile([1 3]); % span bottom row
+            if ~isfield(defaults,'aud_sources') || ~strcmp(defaults.aud_sources,'right_only')
+                plot_source_time_series(subj_code, defaults, ...
+                    source_ROI_aud_left, source_ROI_aud_right, source_ROI_vis, ...
+                    0, 'after realign', ax4);
+            else
+                plot_source_time_series(subj_code, defaults, ...
+                    source_ROI_aud_right, source_ROI_aud_right, source_ROI_vis, ...
+                    0, 'after realign', ax4);
+            end
+
+        else
+
+            f = figure('Name','Filters AFTER flip');
+            f.Position = [200 300 1500 700];
+
+            ax1 = subplot(1,3,1);
+            title(sprintf('Filters AUD LEFT (flipped - %s)', choices{1,1}));
+            cfg_topo.figure = ax1;
+            fil_plot_aud_left.powspctrm = fil_plot_aud_left.powspctrm * flp_sign(1);
+            ft_topoplotTFR(cfg_topo, fil_plot_aud_left);
+
+            ax2 = subplot(1,3,2);
+            title(sprintf('Filters AUD RIGHT (flipped - %s)', choices{1,2}));
+            cfg_topo.figure = ax2;
+            fil_plot_aud_right.powspctrm = fil_plot_aud_right.powspctrm * flp_sign(2);
+            ft_topoplotTFR(cfg_topo, fil_plot_aud_right);
+
+            ax3 = subplot(1,3,3);
+            title(sprintf('Filters VIS (flipped - %s)', choices{1,3}));
+            cfg_topo.figure = ax3;
+            fil_plot_vis.powspctrm = fil_plot_vis.powspctrm * flp_sign(3);
+            ft_topoplotTFR(cfg_topo, fil_plot_vis);
+
         end
+        
+        saveas(f, fullfile(paths.outputs.multi_after_flip, [subj_code '_filters_after-flip.jpg'])); % don't close this; needed for manual sign flip
 
         % Save the source-level, flipped data for each ROI
         save(fullfile(paths_subj.derivative.eeg, [subj_code filenames.multi.source_ROIs]), 'source_ROI_aud_left','source_ROI_aud_right', 'source_ROI_vis');
         close(f);
 
-    fprintf('\n✅ Subj %s processed successfully.\n', subj_code)
+    fprintf('\n✅ %s processed successfully.\n', subj_code)
 
-    catch ME
+ catch ME
         subjects_failed = [subjects_failed string(subj_code)];
-        fprintf('\n❌ Subj %s failed: %s\n', subj_code, ME.message);
+        fprintf('\n❌ %s failed: %s\n', subj_code, ME.message);
+
+        % best available location info
+        file = ""; line = NaN; name = "";
+        if ~isempty(ME.stack)
+            file = string(ME.stack(1).file);
+            line = ME.stack(1).line;
+            name = string(ME.stack(1).name);
+        end
+
+        % store full report row
+        fail_report(end+1) = struct( ...
+            'subj',       string(subj_code), ...
+            'cond',       string(cond), ...
+            'identifier', string(ME.identifier), ...
+            'message',    string(ME.message), ...
+            'file',       file, ...
+            'line',       line, ...
+            'name',       name );
     end
+
 end
 
 if ~isempty(subjects_failed)
     fprintf('\n⚠ WARNING: The code failed for the following subjects:\n')
-    for s = subjects_failed
-        fprintf('\nSubj %s\n', s);
+    for k = 1:numel(fail_report)
+        r = fail_report(k);
+        fprintf('\n %s | cond=%s\n', r.subj, r.cond);
+        if strlength(r.identifier) > 0
+            fprintf('  error id: %s\n', r.identifier);
+        end
+        fprintf('  msg: %s\n', r.message);
+        if strlength(r.file) > 0
+            fprintf('  at: line %d in %s\n', r.line, r.name);
+        end
     end
 else
     fprintf('\n✅ All selected subjects processed successfully\n')
