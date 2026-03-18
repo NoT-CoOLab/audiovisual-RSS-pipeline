@@ -100,12 +100,12 @@ defaults.alpha = 0.05; % standard threshold for statistical significance (e.g., 
 % Define filenames used for all subjects
 filenames.digitize = '_elec_pos_trim.pos'; % obtained from Polhemus
 filenames.uni.preproc = '_unimodal_preprocessed'; % this assumes all unimodal conditions are in one EEG file
-filenames.uni.source_power = '_power-source-norm-baseline'; % output of source_reconstruct_unimodal(), one per unimodal condition
-filenames.uni.source_itpc = '_itpc-source-norm-baseline'; % output of source_reconstruct_unimodal(), one per unimodal condition
+filenames.uni.source_power = '_power-source-norm'; % output of source_reconstruct_unimodal(), one per unimodal condition
+filenames.uni.source_itpc = '_itpc-source-norm'; % output of source_reconstruct_unimodal(), one per unimodal condition
 filenames.multi.preproc = '_multimodal-encoding_preprocessed'; % this assumes a file with only encoding data, not encoding + recall
-filenames.multi.source_ROIs = '_multimodal_ROIs-flipped_norm-baseline'; % this contains time-series data for each source-level ROI (vis, aud left, aud right), after sign-flipping
+filenames.multi.source_ROIs = '_multimodal_sources-flipped'; % this contains time-series data for each source-level ROI (vis, aud left, aud right), after sign-flipping
 filenames.elec_aligned = '_elec-mm'; % output of create_subject_headmodels()
-filenames.leadfield = '_leadfield'; % output of create_subject_headmodels()
+filenames.leadfield = '_leadfield-mm'; % output of create_subject_headmodels()
 filenames.leadfield_scd = '_leadfield-scd'; % output of source_reconstruct_unimodal()
 
 

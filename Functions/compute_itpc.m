@@ -38,11 +38,6 @@ tfdata=freq.fourierspctrm;
 phase_angle=tfdata./abs(tfdata);
 itpc.itpc=squeeze(abs(mean(phase_angle,1))); 
 
-% Force into correct dimord, if ITPC was computed for only one channel/source
-if (ndims(itpc.itpc) < 3) && (length(itpc.label) == 1)
-    itpc.itpc = reshape(itpc.itpc, 1, size(itpc.itpc,1), size(itpc.itpc,2)); % reshape to 3D chan_freq_time for ft_freqgrandaverage()
-end
-
 %% Get a single value across time and frequency if desired
 
 if avg_time_freq==true
