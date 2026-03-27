@@ -23,20 +23,26 @@ if isempty(stateTxt), stateTxt = ''; end
 if isnumeric(subj_code), s = sprintf('%02d',subj_code); else, s = char(subj_code); end
 hasVis = ~isempty(source_ROI_vis);
 
+if isequal(phaseVal, 'unimodal'); unimodal = true; end
 % -------- select trials by phase (fallback to ALL with a warning) --------
-if isfield(defaults,'phase_trial_info') && ~isempty(defaults.phase_trial_info)
-    phaseField = defaults.phase_trial_info;
+if unimodal
+    sel_alg = true(1, numel(source_ROI_aud_left.trial));
+    sel_arg = true(1, numel(source_ROI_aud_right.trial));
+    if hasVis, sel_vis = true(1, numel(source_ROI_vis.trial)); end
 else
-    phaseField = [];
+    if isfield(defaults,'phase_trialinfo') && ~isempty(defaults.phase_trialinfo)
+        phaseField = defaults.phase_trialinfo;
+    else
+        phaseField = [];
+    end
+    sel_alg = select_by_phase(source_ROI_aud_left, phaseVal, phaseField);
+    sel_arg = select_by_phase(source_ROI_aud_right, phaseVal, phaseField);
+    if hasVis, sel_vis = select_by_phase(source_ROI_vis, phaseVal, phaseField); end
 end
 
-sel_alg = select_by_phase(source_ROI_aud_left, phaseVal, phaseField);
-sel_arg = select_by_phase(source_ROI_aud_right, phaseVal, phaseField);
-if hasVis, sel_vis = select_by_phase(source_ROI_vis, phaseVal, phaseField); end
-
-
 % Filter data with fieldtrip
-bpRange = defaults.backsort_bandpass_freqs; 
+bpRange = defaults.backsort_bandpass_freqs;
+
 % cfg = [];
 % cfg.bpfilter   = 'yes';
 % cfg.bpfreq     = [bpRange(1)  bpRange(2)];

@@ -171,4 +171,10 @@ saveas(gcf, fullfile(paths.outputs.uni, 'aud', 'uni-aud-right_group-peak-voxel-i
 % Close all open figures
 close all;
 
+
+%% Plots: Time series
+if defaults.foi < 8 % if theta, we double-check the time series
+    plot_unimodal_group_timeseries(paths, filenames, defaults, exceptions, subject_codes, voxel_table);
+end
+
 end

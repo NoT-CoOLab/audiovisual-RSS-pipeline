@@ -109,13 +109,15 @@ defaults.groups.group_column = 'group'; % Name of the column in participants.tsv
 
 % Define filenames used for all subjects
 filenames.digitize = '_elec_pos_trim.pos'; % obtained from Polhemus
-filenames.uni.source_power = '_power-source-norm_base'; % output of source_reconstruct_unimodal(), one per unimodal condition
-filenames.uni.source_itpc = '_itpc-source-norm_base'; % output of source_reconstruct_unimodal(), one per unimodal condition
+filenames.uni.source_power = '_power-source-norm_base_new'; % output of source_reconstruct_unimodal(), one per unimodal condition
+filenames.uni.source_itpc = '_itpc-source-norm_base_new'; % output of source_reconstruct_unimodal(), one per unimodal condition
 filenames.multi.preproc = '_task-ratings_preprocessed_fs-512.mat'; % this assumes a file with only encoding data, not encoding + recall
 filenames.multi.source_ROIs = '_multimodal_sources-flipped_all-sources'; % this contains time-series data for each source-level ROI (vis, aud left, aud right)
 filenames.elec_aligned = '_elec_ft'; % output of create_subject_headmodels()
 filenames.leadfield = '_leadfield'; % output of create_subject_headmodels()
-filenames.leadfield_scd = '_leadfield_scd'; % output of source_reconstruct_unimodal()
+filenames.leadfield_scd = '_leadfield_scd_new'; % output of source_reconstruct_unimodal()
+filenames.uni.aud_source_timeseries = '_aud_unimodal_source_trials.mat'; % output of source_reconstruct_unimodal()
+filenames.uni.vis_source_timeseries = '_vis_unimodal_source_trials.mat'; % output of source_reconstruct_unimodal()
 
 % Unimodal task - Option A: single file for all unimodal conditions
 % filenames.uni.preproc = '_unimodal_preprocessed_fs-512.mat'; % this assumes all unimodal conditions are in one EEG file
@@ -124,6 +126,7 @@ filenames.leadfield_scd = '_leadfield_scd'; % output of source_reconstruct_unimo
 filenames.uni.preproc = struct();
 filenames.uni.preproc.aud = '_task-uni_preprocessed_fs-512.mat'; % unimodal sounds recording
 filenames.uni.preproc.vis = '_task-ratings_preprocessed_fs-512.mat'; % unimodal videos recording
+
 
 %% Setup trial & subject codes
 

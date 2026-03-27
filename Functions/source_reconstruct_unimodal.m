@@ -229,6 +229,12 @@ for s = 1:length(subjects_to_process)
             % Estimate time series at source level using a beamformer
             % (Using default vol structure -> it's the same for all subjects, as it accompanies the default MRI)
             [source_trials, ~] = beamformer(data_for_lcmv, data_fil_for_lcmv, elec_for_lcmv, leadfield_for_lcmv, defaults.vol.vol, []);
+            
+            % Save for GA time series plots in extract_unimodal_group_peak_voxels
+            if strcmp(cond,'aud') || strcmp(cond,'vis')
+                save(fullfile(paths_subj.derivative.eeg, [subj_code '_' cond '_unimodal_source_trials.mat']), ...
+                    'source_trials', '-v7.3');
+            end
 
             % Compute power at source level 
             if strcmp(defaults.normalize, 'baseline')
