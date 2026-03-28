@@ -40,9 +40,14 @@ else
     if hasVis, sel_vis = select_by_phase(source_ROI_vis, phaseVal, phaseField); end
 end
 
+if isnumeric(phaseVal), phaseLabel = sprintf('phase %g', phaseVal); else phaseLabel = phaseVal; end % use the string as-is in the title
+
+
 % Filter data with fieldtrip
 bpRange = defaults.backsort_bandpass_freqs;
-
+if defaults.foi < 8
+  bpRange =  [(defaults.foi-1) (defaults.foi+1)];
+end
 % cfg = [];
 % cfg.bpfilter   = 'yes';
 % cfg.bpfreq     = [bpRange(1)  bpRange(2)];
@@ -88,11 +93,11 @@ end
 
 % Print quick summary
 if hasVis
-    fprintf('%s | phase %g | %s | BP [%g %g] Hz | r(AL,AR)=%.2f  r(AL,VIS)=%.2f  r(AR,VIS)=%.2f\n', ...
-        s, phaseVal, stateTxt, bpRange(1), bpRange(2), r_AL_AR, r_AL_VIS, r_AR_VIS);
+    fprintf('%s | phase %s | %s | BP [%g %g] Hz | r(AL,AR)=%.2f  r(AL,VIS)=%.2f  r(AR,VIS)=%.2f\n', ...
+        s, phaseLabel, stateTxt, bpRange(1), bpRange(2), r_AL_AR, r_AL_VIS, r_AR_VIS);
 else
-    fprintf('%s | phase %g | %s | BP [%g %g] Hz | r(AL,AR)=%.2f\n', ...
-        s, phaseVal, stateTxt, bpRange(1), bpRange(2), r_AL_AR);
+    fprintf('%s | phase %s | %s | BP [%g %g] Hz | r(AL,AR)=%.2f\n', ...
+        s, phaseLabel, stateTxt, bpRange(1), bpRange(2), r_AL_AR);
 end
 
 % --- scaled copies only for plotting (does not change data) ---
@@ -116,7 +121,7 @@ if hasVis
     plot(t, vis_plot, 'Color',[0.93 0.69 0.13], 'LineWidth',1.2);
     leg{end+1} = 'source vis';
 end
-title(sprintf('%s phase %g — %s', s, phaseVal, stateTxt));
+title(sprintf('%s phase %s — %s', s, phaseLabel, stateTxt));
 xlabel('time (s)'); ylabel('voltage'); ylim(usedYLim); box on;
 legend(leg,'Location','northeast');
 
@@ -215,7 +220,7 @@ if ~isempty(vals)
     sel(1:m) = (vals(1:m) == phaseVal);
 
     if ~any(sel)
-        warning('No trials match phase=%g; using ALL trials.', phaseVal);
+        warning('No trials match phase=%s; using ALL trials.', phaseLabel);
         sel = true(1,nT);
     end
 end
