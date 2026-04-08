@@ -83,8 +83,6 @@ defaults.baseline = [-1.75 -0.25]; % timeband for baseline correction
 defaults.normalize = 'baseline'; % Normalization approach for all power and ITPC data: 'baseline', 'shuffle', or 'balanced' (see normalize_output())
 defaults.phase_condition = '0_180';   % or '90_270'
 
-defaults.aud_sources = 'right_only'; % can be right_only if you have a bad left auditory peak
-
 % Column indices for variables stored in FieldTrip's trialinfo matrix.
 % If trialinfo were stored as a cell array of structs instead, these
 % values could alternatively be the field names (char).
@@ -162,6 +160,11 @@ source_reconstruct_unimodal(paths, filenames, defaults, exceptions, trialcodes, 
 
 % Get group-level voxels (interactive user input required)
 voxel_table = extract_unimodal_group_peak_voxels(paths, filenames, defaults, exceptions, subject_codes);
+
+% If one auditory source is bad, uncomment the line below and set it to
+% 'right_only' or 'left_only'. If both sources are good, leave it commented
+% out (both hemispheres will be averaged).
+% defaults.aud_sources = 'right_only';
 
 % Auto-load voxel_table if not in workspace
 if ~exist('voxel_table', 'var') || isempty(voxel_table)

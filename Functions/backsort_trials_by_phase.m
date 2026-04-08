@@ -84,13 +84,16 @@ for s = 1:length(subject_codes)
         % Average left and right auditory sources
         if isfield(defaults,'aud_sources') && strcmp(defaults.aud_sources,'right_only')
             source_ROI_aud = source_ROI_aud_right;
+        elseif isfield(defaults,'aud_sources') && strcmp(defaults.aud_sources,'left_only')
+            source_ROI_aud = source_ROI_aud_left;
         else
+            % Average both hemispheres
             source_ROI_aud = source_ROI_aud_right;
             for j = 1:numel(source_ROI_aud_right.trial)
                 source_ROI_aud.trial{j} = mean([source_ROI_aud_left.trial{j}; source_ROI_aud_right.trial{j}], 1);
             end
         end
-        
+
         defaults_subj = defaults;
         % If you have trial reps, collapse repeated presentations to one averaged pair-level observation
         if isfield(defaults,'pair_repetitions') && defaults.pair_repetitions
