@@ -18,7 +18,7 @@ function plot_unimodal_group_timeseries(paths, filenames, defaults, exceptions, 
 %   GA_unimodal_peak_voxel_timeseries.jpg          : grand average time series plot
 
 %% Check frequency of interest
-if defaults.foi >= 8
+if defaults.foi >= defaults.plot_timecourse_max_foi
     fprintf('Skipping unimodal time series plots — only meaningful for low frequencies (foi=%.1f Hz)\n', defaults.foi);
     return
 end
@@ -120,7 +120,6 @@ end
 
 
 %% Local helper
-
 function ga = pool_trials(cell_of_structs)
     % Concatenate trials across subjects into one struct for GA time series plotting
     cell_of_structs(cellfun(@isempty, cell_of_structs)) = [];
