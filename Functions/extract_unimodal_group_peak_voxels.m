@@ -173,7 +173,7 @@ close all;
 
 
 %% Plots: Time series
-if defaults.foi < 8 % if theta, we double-check the time series
+if defaults.foi <= defaults.plot_timecourse_max_foi % if low frequency, we double-check the time series
     plot_unimodal_group_timeseries(paths, filenames, defaults, exceptions, subject_codes, voxel_table);
 end
 

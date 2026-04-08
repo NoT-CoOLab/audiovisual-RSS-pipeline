@@ -103,6 +103,14 @@ defaults.participants_file = fullfile(paths.data.raw, 'participants.csv'); % Pat
 % must contain at least the columns: participant_id (subject identifier, e.g., sub-01) and group (group label)
 defaults.groups.group_column = 'group'; % Name of the column in participants.tsv that defines the subject group
 
+% Maximum frequency of interest for which source-level time courses are plotted
+% during sign flipping (in source_reconstruct_multimodal). At low frequencies
+% (theta, alpha), one cycle is slow enough (~80-250 ms) to be visible as a
+% waveform and useful for checking sign polarity. At higher frequencies
+% (beta, gamma), oscillations are too fast to be interpretable in a raw time
+% course and the plot adds little diagnostic value.
+defaults.plot_timecourse_max_foi = 12; % Hz
+
 %% Setup filenames 
 
 % Define filenames used for all subjects

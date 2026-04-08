@@ -165,7 +165,7 @@ for s = 1:length(subjects_to_process)
         cfg_topo.colorbar = 'yes';
 
         % Plot and store
-        if defaults.foi < 8 % if theta, we double-check the time series
+        if defaults.foi <= defaults.plot_timecourse_max_foi % if theta, we double-check the time series
 
             f = figure('Name','Filters BEFORE flip','Color','w','Position',[200 100 1500 900]);
             tiledlayout(2,3,'Padding','compact','TileSpacing','compact');
@@ -284,7 +284,7 @@ for s = 1:length(subjects_to_process)
 
 
         %% Replot after sign flip
-        if defaults.foi < 8 % for theta
+        if defaults.foi <= defaults.plot_timecourse_max_foi
 
             f = figure('Name','Filters AFTER flip','Color','w','Position',[200 100 1500 900]);
             tiledlayout(2,3,'Padding','compact','TileSpacing','compact');
