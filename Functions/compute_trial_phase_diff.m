@@ -40,9 +40,6 @@ nr_of_trials = numel(trial_nrs); % The total amount of trials with correct or in
 aud_unwrapped = cell(1, nr_of_trials);
 vis_unwrapped = cell(1, nr_of_trials);
 phase_diffs = cell(1, nr_of_trials);
-mean_phase_diffs = zeros(nr_of_trials, 1);
-circular_r = zeros(nr_of_trials, 1);
-rayleigh_p = zeros(nr_of_trials, 1);
 
 % Select trial timepoints of interest: 1.5 - 3.5 because the data start at -1 
 sample_freq = source_vis_angle.fsample;
@@ -57,16 +54,48 @@ for t = 1:nr_of_trials
     % Calculate phase difference of the visual minus auditory source (unwrapped angles) at each trial timepoint between 0.5 and
     % 2.5 s post stimulus onset, in radians (needed for circ_r)
     phase_diffs{1,t} = vis_unwrapped{1,t}(t0:t1) - aud_unwrapped{1,t}(t0:t1); 
-    
-    % Average to one phase difference value per trial
-    mean_phase_diffs(t,1) = circ_mean(phase_diffs{1,t},[],2); % mean direction of the time points over 0.5 and 2.5 s
-    mean_phase_diffs(t,1) = mod(mean_phase_diffs(t,1)+pi, 2*pi)-pi; % mod -pi to pi
-    
-    % Circular concentration and Rayleigh p-value per trial
-    circular_r(t,1) = mean(circ_r(phase_diffs{1,t})); % mean resultant vector length for circular data
-    rayleigh_p(t,1) = circ_rtest(phase_diffs{1,t}); % Rayleigh test for non-uniformity of circular data - H0: the population is uniformly distributed around the circle
 end
 
-output = [mean_phase_diffs  repmat(trialcodes.beh.(response), nr_of_trials, 1)  trial_nrs  circular_r  rayleigh_p];
+if isfield(defaults, 'pair_repetitions') && defaults.pair_repetitions
+    pair_ids  = unique(trial_nrs);
+    nr_of_output = numel(pair_ids);
+    mean_phase_diffs = zeros(nr_of_output, 1);
+    circular_r = zeros(nr_of_output, 1);
+    rayleigh_p = zeros(nr_of_output, 1);
+
+    for t = 1:numel(pair_ids)
+        current_pair = pair_ids(t);
+        idx = trial_nrs == current_pair;
+
+        % Concatenate all timepoints from all repetitions of this pair
+        all_timepoints = horzcat(phase_diffs{idx'});
+
+        % Average to one phase difference value per trial
+        mean_phase_diffs(t,1) = circ_mean(all_timepoints,[],2); % mean direction of the time points over 0.5 and 2.5 s
+        mean_phase_diffs(t,1) = mod(mean_phase_diffs(t,1)+pi, 2*pi)-pi; % mod -pi to pi
+
+        % Circular concentration and Rayleigh p-value per trial
+        circular_r(t,1) = circ_r(all_timepoints'); % mean resultant vector length for circular data
+        rayleigh_p(t,1) = circ_rtest(all_timepoints); % Rayleigh test for non-uniformity of circular data - H0: the population is uniformly distributed around the circle
+    end
+    trial_nrs = pair_ids;
+else
+    nr_of_output = nr_of_trials;
+    mean_phase_diffs = zeros(nr_of_output, 1);
+    circular_r = zeros(nr_of_output, 1);
+    rayleigh_p = zeros(nr_of_output, 1);
+
+    for t = 1:nr_of_trials
+        % Average to one phase difference value per trial
+        mean_phase_diffs(t,1) = circ_mean(phase_diffs{1,t},[],2); % mean direction of the time points over 0.5 and 2.5 s
+        mean_phase_diffs(t,1) = mod(mean_phase_diffs(t,1)+pi, 2*pi)-pi; % mod -pi to pi
+
+        % Circular concentration and Rayleigh p-value per trial
+        circular_r(t,1) = mean(circ_r(phase_diffs{1,t})); % mean resultant vector length for circular data
+        rayleigh_p(t,1) = circ_rtest(phase_diffs{1,t}); % Rayleigh test for non-uniformity of circular data - H0: the population is uniformly distributed around the circle
+    end
+end
+
+output = [mean_phase_diffs  repmat(trialcodes.beh.(response), nr_of_output, 1)  trial_nrs  circular_r  rayleigh_p];
 
 end

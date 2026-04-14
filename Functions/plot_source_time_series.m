@@ -23,7 +23,8 @@ if isempty(stateTxt), stateTxt = ''; end
 if isnumeric(subj_code), s = sprintf('%02d',subj_code); else, s = char(subj_code); end
 hasVis = ~isempty(source_ROI_vis);
 
-if isequal(phaseVal, 'unimodal'); unimodal = true; end
+unimodal = ischar(phaseVal) || isstring(phaseVal);
+unimodal = unimodal && strcmpi(string(phaseVal), "unimodal");
 % -------- select trials by phase (fallback to ALL with a warning) --------
 if unimodal
     sel_alg = true(1, numel(source_ROI_aud_left.trial));

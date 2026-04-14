@@ -81,13 +81,12 @@ for s = 1:length(subject_codes)
             all_subj_groups(s) = subj_group;
         end
 
-        % Average left and right auditory sources
+        % Average left and right auditory sources if both are given
         if isfield(defaults,'aud_sources') && strcmp(defaults.aud_sources,'right_only')
             source_ROI_aud = source_ROI_aud_right;
         elseif isfield(defaults,'aud_sources') && strcmp(defaults.aud_sources,'left_only')
             source_ROI_aud = source_ROI_aud_left;
         else
-            % Average both hemispheres
             source_ROI_aud = source_ROI_aud_right;
             for j = 1:numel(source_ROI_aud_right.trial)
                 source_ROI_aud.trial{j} = mean([source_ROI_aud_left.trial{j}; source_ROI_aud_right.trial{j}], 1);
@@ -95,10 +94,10 @@ for s = 1:length(subject_codes)
         end
 
         defaults_subj = defaults;
-        % If you have trial reps, collapse repeated presentations to one averaged pair-level observation
-        if isfield(defaults,'pair_repetitions') && defaults.pair_repetitions
-            [source_ROI_aud, source_ROI_vis, defaults_subj] = average_repetitions_by_pair(source_ROI_aud, source_ROI_vis, defaults_subj);
-        end
+        % % If you have trial reps, collapse repeated presentations to one averaged pair-level observation
+        % if isfield(defaults,'pair_repetitions') && defaults.pair_repetitions
+        %     [source_ROI_aud, source_ROI_vis, defaults_subj] = average_repetitions_by_pair(source_ROI_aud, source_ROI_vis, defaults_subj);
+        % end
 
         % Bandpass-filter the source level time series data
         cfg = [];
@@ -126,6 +125,12 @@ for s = 1:length(subject_codes)
         phase_diffs_correct = compute_trial_phase_diff(source_aud_angle, source_vis_angle, defaults_subj, trialcodes, 'correct');
         phase_diffs_incorrect = compute_trial_phase_diff(source_aud_angle, source_vis_angle, defaults_subj, trialcodes, 'incorrect');
         phase_diffs_all_trials = [phase_diffs_correct; phase_diffs_incorrect];
+        
+        % If you have trial reps, collapse repeated presentations to one averaged pair-level observation
+        if isfield(defaults,'pair_repetitions') && defaults.pair_repetitions
+            [source_ROI_aud, source_ROI_vis, defaults_subj] = average_repetitions_by_pair(source_ROI_aud, source_ROI_vis, defaults_subj);
+            [source_aud_filt, source_vis_filt, ~] = average_repetitions_by_pair(source_aud_filt, source_vis_filt, defaults);
+        end
 
         % Optional: reject trials that don't pass the Rayleigh test (no significant phase preference)
         % keep only significant trials (FDR-corrected) 
