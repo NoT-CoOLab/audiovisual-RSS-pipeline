@@ -93,16 +93,10 @@ for s = 1:length(subject_codes)
             end
         end
 
-        defaults_subj = defaults;
-        % % If you have trial reps, collapse repeated presentations to one averaged pair-level observation
-        % if isfield(defaults,'pair_repetitions') && defaults.pair_repetitions
-        %     [source_ROI_aud, source_ROI_vis, defaults_subj] = average_repetitions_by_pair(source_ROI_aud, source_ROI_vis, defaults_subj);
-        % end
-
         % Bandpass-filter the source level time series data
         cfg = [];
         cfg.bpfilter = 'yes';
-        cfg.bpfreq = defaults_subj.backsort_bandpass_freqs; 
+        cfg.bpfreq = defaults.backsort_bandpass_freqs; 
         cfg.bpfilttype = 'fir'; 
         source_aud_filt = ft_preprocessing(cfg, source_ROI_aud);
         source_vis_filt = ft_preprocessing(cfg, source_ROI_vis);
@@ -122,14 +116,21 @@ for s = 1:length(subject_codes)
         source_vis_angle = ft_preprocessing(cfg, source_vis_filt);
 
         % Compute the true phase difference between the visual and auditory sources, with Rayleigh test
-        phase_diffs_correct = compute_trial_phase_diff(source_aud_angle, source_vis_angle, defaults_subj, trialcodes, 'correct');
-        phase_diffs_incorrect = compute_trial_phase_diff(source_aud_angle, source_vis_angle, defaults_subj, trialcodes, 'incorrect');
+        phase_diffs_correct = compute_trial_phase_diff(source_aud_angle, source_vis_angle, defaults, trialcodes, 'correct');
+        phase_diffs_incorrect = compute_trial_phase_diff(source_aud_angle, source_vis_angle, defaults, trialcodes, 'incorrect');
         phase_diffs_all_trials = [phase_diffs_correct; phase_diffs_incorrect];
         
         % If you have trial reps, collapse repeated presentations to one averaged pair-level observation
+        defaults_subj = defaults;
         if isfield(defaults,'pair_repetitions') && defaults.pair_repetitions
             [source_ROI_aud, source_ROI_vis, defaults_subj] = average_repetitions_by_pair(source_ROI_aud, source_ROI_vis, defaults_subj);
-            [source_aud_filt, source_vis_filt, ~] = average_repetitions_by_pair(source_aud_filt, source_vis_filt, defaults);
+            % Bandpass-filter the source level time series data
+            cfg = [];
+            cfg.bpfilter = 'yes';
+            cfg.bpfreq = defaults_subj.backsort_bandpass_freqs;
+            cfg.bpfilttype = 'fir';
+            source_aud_filt = ft_preprocessing(cfg, source_ROI_aud);
+            source_vis_filt = ft_preprocessing(cfg, source_ROI_vis);
         end
 
         % Optional: reject trials that don't pass the Rayleigh test (no significant phase preference)
