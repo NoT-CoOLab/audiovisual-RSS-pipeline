@@ -1,12 +1,13 @@
-function [grand_avg_vis_norm, grand_avg_aud_norm, unwrapped_phase_diff] = compute_group_phase_diff(ERPs_GA, sample_freq, phase)
+function [grand_avg_vis_norm, grand_avg_aud_norm, unwrapped_phase_diff] = compute_group_phase_diff(ERPs_GA, phase, defaults)
 % COMPUTE_GROUP_PHASE_DIFF - Helper function for backsort_trials_by_phase(). 
 % Compute the unwrapped phase difference between the grand-average time series of visual and auditory sources; 
 % return the normalized time series for the plot as well
 %
 % Inputs:
 %   ERPs_GA (struct): See backsort_trials_by_phase()
-%   sample_freq (double): EEG sampling frequency
 %   phase (ch): '0', '90', '180', or '270'
+%   defaults (struct): Default project variables, including .backsort_time_window (time window in s 
+%                      post stimulus onset for phase difference estimation, e.g. [0.5 2.5])
 %
 % Outputs:
 %   grand_avg_vis_norm (double): Grand average time series ERP for the visual source, z-score normalized
@@ -34,13 +35,14 @@ instantaneous_aud = angle(angles_aud);
 unwrapped_vis = unwrap(instantaneous_vis);
 unwrapped_aud = unwrap(instantaneous_aud);
 
-% Select trial timepoints of interest: 1.5 - 3.5 because the data start at -1 
-t0 = floor(sample_freq*1.5)+1; % from... % Ensure "floor" gets a timepoint after 1.5
-t1 = floor(sample_freq*3.5)+1; % ...to 
+% Select trial timepoints of interest
+time_vec = ERPs_GA.(['vis_' phase]).time;
+t0 = find(time_vec >= defaults.backsort_time_window(1), 1, 'first'); % from...
+t1 = find(time_vec >= defaults.backsort_time_window(2), 1, 'first'); % ...to 
 
 % Unwrapped phase difference between visual and auditory
 % Note: That V-A is correct for a visual cue group was confirmed through a simulation
-unwrapped_phase_diff = unwrapped_vis(t0:t1) - unwrapped_aud(t0:t1); % between 0.5–2.5 s
+unwrapped_phase_diff = unwrapped_vis(t0:t1) - unwrapped_aud(t0:t1); % between 0.5–2.5 s for gamma and between 1-2 s for theta
 
 % Rayleigh test: Does the group-average phase difference between visual and auditory follow the expected direction?
 expected.dir0 = 0;

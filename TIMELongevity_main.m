@@ -78,7 +78,8 @@ defaults.trial_buffered = [-2 5]; % timeband in s including the full trial and p
 %defaults.lcmv_bandpass_freqs = [(defaults.foi -2.5) (defaults.foi +5)]; %
 % lower and upper frequency limits for the bandpass filter to apply before
 % the LCMV beamformer for multimodal data (we don't use it for theta)
-defaults.backsort_bandpass_freqs = [(defaults.foi-2.5) (defaults.foi+5)]; % lower and upper frequency limits for the bandpass filter to apply before conversion of source-level multimodal data to Hilbert angles (for theta we use [1.5 9] Hz)
+defaults.backsort_bandpass_freqs = [(defaults.foi-2.5) (defaults.foi+2.5)]; % lower and upper frequency limits for the bandpass filter to apply before conversion of source-level multimodal data to Hilbert angles (for theta we use [1.5 9] Hz)
+defaults.backsort_time_window = [1.0 2.0]; % time window for phase difference estimation (s post stimulus onset)
 defaults.baseline = [-1.75 -0.25]; % timeband for baseline correction 
 defaults.normalize = 'baseline'; % Normalization approach for all power and ITPC data: 'baseline', 'shuffle', or 'balanced' (see normalize_output())
 defaults.phase_condition = '0_180';   % or '90_270'
@@ -118,7 +119,8 @@ filenames.digitize = '_elec_pos_trim.pos'; % obtained from Polhemus
 filenames.uni.source_power = '_power-source-norm_base_new'; % output of source_reconstruct_unimodal(), one per unimodal condition
 filenames.uni.source_itpc = '_itpc-source-norm_base_new'; % output of source_reconstruct_unimodal(), one per unimodal condition
 filenames.multi.preproc = '_task-ratings_preprocessed_fs-512.mat'; % this assumes a file with only encoding data, not encoding + recall
-filenames.multi.source_ROIs = '_multimodal_sources-flipped_all-sources'; % this contains time-series data for each source-level ROI (vis, aud left, aud right)
+filenames.multi.source_ROIs = '_multimodal_sources-flipped_two-souces'; % this contains time-series data for each source-level ROI (vis, aud left, aud right)
+filenames.multi.filters_ROIs = '_multimodal_lcmv-filters'; % this contains the LCMV filters for each source-level ROI (vis, aud left, aud right)
 filenames.elec_aligned = '_elec_ft'; % output of create_subject_headmodels()
 filenames.leadfield = '_leadfield'; % output of create_subject_headmodels()
 filenames.leadfield_scd = '_leadfield_scd_new'; % output of source_reconstruct_unimodal()

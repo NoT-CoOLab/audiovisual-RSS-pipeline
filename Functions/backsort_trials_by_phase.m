@@ -6,7 +6,7 @@ function data_for_stats = backsort_trials_by_phase(paths, filenames, defaults, t
 % Inputs:
 %   paths (struct): Study-specific paths, including .data.derivative
 %   filenames (struct): Study-specific filenames, including .multi.source_ROIs
-%   defaults (struct): Default project variables, including .backsort_bandpass_freqs, .seed, .nperm_beh_std, .alpha
+%   defaults (struct): Default project variables, including .backsort_bandpass_freqs, .backsort_time_window, .seed, .nperm_beh_std, .alpha
 %   trialcodes (struct): Study-specific numeric codes for the unimodal trial conditions, with one fieldname .uni.(cond) per condition
 %   subject_codes (array of str): One string per subject code, for *all* study subjects
 %
@@ -234,6 +234,8 @@ for s = 1:length(subject_codes)
 
 
         %% Compute permuted standard deviation of recall accuracy
+        assert(nr_trials == size(phase_diffs_all_trials_sorted, 1), ...
+            'Mismatch between power trial count and phase diff trial count for %s', subj_code);
 
         % Calculate standard deviation of the 4 phase bins, with trials in shuffled order
         nperm = defaults_subj.nperm_beh_std;
@@ -336,7 +338,8 @@ for s = 1:length(subject_codes)
         cfg.latency = defaults_subj.trial_buffered;
         source_aud_filt = ft_selectdata(cfg, source_aud_filt);
         source_vis_filt = ft_selectdata(cfg, source_vis_filt);
-
+        
+        ERP_source = struct();
         % Bin 0
         [ERP_source.aud_0{s,1}, ERP_source.vis_0{s,1}] = compute_ERP_source_bin(phase_diffs_all_trials_sorted, idx1, source_aud_filt, source_vis_filt, defaults_subj);
         % Bin 90
@@ -414,12 +417,10 @@ end
 %% Get phase differences between auditory and visual sources at each offset
 
 % Overwrite the grand average ERPs by the z-score normalized ones for the plots, and get V-A phase diff for plot
-sample_freq = source_ROI_vis.fsample;
-[ERPs_GA.vis_0, ERPs_GA.aud_0, phase_diff_0] = compute_group_phase_diff(ERPs_GA, sample_freq, '0');
-[ERPs_GA.vis_90, ERPs_GA.aud_90, phase_diff_90] = compute_group_phase_diff(ERPs_GA, sample_freq, '90');
-[ERPs_GA.vis_180, ERPs_GA.aud_180, phase_diff_180] = compute_group_phase_diff(ERPs_GA, sample_freq, '180');
-[ERPs_GA.vis_270, ERPs_GA.aud_270, phase_diff_270] = compute_group_phase_diff(ERPs_GA, sample_freq, '270');
-
+[ERPs_GA.vis_0, ERPs_GA.aud_0, phase_diff_0] = compute_group_phase_diff(ERPs_GA, '0', defaults);
+[ERPs_GA.vis_90, ERPs_GA.aud_90, phase_diff_90] = compute_group_phase_diff(ERPs_GA, '90', defaults);
+[ERPs_GA.vis_180, ERPs_GA.aud_180, phase_diff_180] = compute_group_phase_diff(ERPs_GA, '180', defaults);
+[ERPs_GA.vis_270, ERPs_GA.aud_270, phase_diff_270] = compute_group_phase_diff(ERPs_GA, '270', defaults);
 
 %% Plot: 0º and 90º bins
 
@@ -428,13 +429,13 @@ colors.vis = [0.8 0.4 0]; % orange
 colors.aud = [0 0.45 0.7]; % blue
 colors.zoom = [0.8 0.8 0.8];
 colors.hist = [0.8 0.6 0.7];
-limits.fullERP.x = [0.5 2.5];
+limits.fullERP.x = [defaults.trial_buffered(1) defaults.trial_buffered(2)];
 limits.fullERP.y = [-6.5 6.5];
-limits.zoom.x_start = 1;
-limits.zoom.x_end = 1.2;
+limits.zoom.x_start = defaults.backsort_time_window(1);
+limits.zoom.x_end = defaults.backsort_time_window(2);
 limits.zoom.y_start = -6.5;
 limits.zoom.y_end = 6.5;
-t0 = ERP_source.vis_90{1,1}.time;
+time_axis = ERP_source.vis_90{1,1}.time;
 
 % Open a full-screen figure
 fbin12=figure;
@@ -443,9 +444,9 @@ fbin12.OuterPosition=[0 0 1 1];
 
 % Bin 0, time series ERP, full trial
 subplot(3,6,1:3);
-plot(t0, ERPs_GA.vis_0,'LineWidth',1,'Color', colors.vis), xlim(limits.fullERP.x), ylim(limits.fullERP.y), title('Phase bin 1');
+plot(time_axis, ERPs_GA.vis_0,'LineWidth',1,'Color', colors.vis), xlim(limits.fullERP.x), ylim(limits.fullERP.y), title('Phase bin 1');
 hold on;
-plot(t0, ERPs_GA.aud_0,'LineWidth',1,'Color', colors.aud), xlim(limits.fullERP.x), ylim(limits.fullERP.y)
+plot(time_axis, ERPs_GA.aud_0,'LineWidth',1,'Color', colors.aud), xlim(limits.fullERP.x), ylim(limits.fullERP.y)
 ylabel('Normalised Amplitude')
 ax = gca; ax.FontSize = 16; ax.FontName = 'Arial';
 fill([limits.zoom.x_start limits.zoom.x_start limits.zoom.x_end limits.zoom.x_end], ...
@@ -454,17 +455,17 @@ fill([limits.zoom.x_start limits.zoom.x_start limits.zoom.x_end limits.zoom.x_en
 
 % Bin 0, time series ERP, zoom-in
 subplot(3,6,7:9);
-plot(t0, ERPs_GA.vis_0,'LineWidth',2,'Color', colors.vis), xlim([limits.zoom.x_start limits.zoom.x_end]), ylim([limits.zoom.y_start limits.zoom.y_end])
+plot(time_axis, ERPs_GA.vis_0,'LineWidth',2,'Color', colors.vis), xlim([limits.zoom.x_start limits.zoom.x_end]), ylim([limits.zoom.y_start limits.zoom.y_end])
 hold on;
-plot(t0, ERPs_GA.aud_0,'LineWidth',2,'Color', colors.aud), xlim([limits.zoom.x_start limits.zoom.x_end]), ylim([limits.zoom.y_start limits.zoom.y_end])
+plot(time_axis, ERPs_GA.aud_0,'LineWidth',2,'Color', colors.aud), xlim([limits.zoom.x_start limits.zoom.x_end]), ylim([limits.zoom.y_start limits.zoom.y_end])
 xlabel('Time (s)')
 ax = gca; ax.FontSize = 16; ax.FontName = 'Arial';
 
 % Bin 90, time series ERP, full trial
 subplot(3,6,4:6);
-plot(t0, ERPs_GA.vis_90,'LineWidth',1,'Color', colors.vis), xlim(limits.fullERP.x), ylim(limits.fullERP.y), title('Phase bin 2');
+plot(time_axis, ERPs_GA.vis_90,'LineWidth',1,'Color', colors.vis), xlim(limits.fullERP.x), ylim(limits.fullERP.y), title('Phase bin 2');
 hold on;
-plot(t0, ERPs_GA.aud_90,'LineWidth',1,'Color', colors.aud), xlim(limits.fullERP.x), ylim(limits.fullERP.y)
+plot(time_axis, ERPs_GA.aud_90,'LineWidth',1,'Color', colors.aud), xlim(limits.fullERP.x), ylim(limits.fullERP.y)
 ax = gca; ax.FontSize = 16; ax.FontName = 'Arial';
 fill([limits.zoom.x_start limits.zoom.x_start limits.zoom.x_end limits.zoom.x_end], ...
     [limits.zoom.y_start limits.zoom.y_end limits.zoom.y_end limits.zoom.y_start], ...
@@ -472,9 +473,9 @@ fill([limits.zoom.x_start limits.zoom.x_start limits.zoom.x_end limits.zoom.x_en
 
 % Bin 90, time series ERP, zoom-in
 subplot(3,6,10:12);
-plot(t0, ERPs_GA.vis_90,'LineWidth',2,'Color', colors.vis), xlim([limits.zoom.x_start limits.zoom.x_end]), ylim([limits.zoom.y_start limits.zoom.y_end])
+plot(time_axis, ERPs_GA.vis_90,'LineWidth',2,'Color', colors.vis), xlim([limits.zoom.x_start limits.zoom.x_end]), ylim([limits.zoom.y_start limits.zoom.y_end])
 hold on;
-plot(t0, ERPs_GA.aud_90,'LineWidth',2,'Color', colors.aud), xlim([limits.zoom.x_start limits.zoom.x_end]), ylim([limits.zoom.y_start limits.zoom.y_end])
+plot(time_axis, ERPs_GA.aud_90,'LineWidth',2,'Color', colors.aud), xlim([limits.zoom.x_start limits.zoom.x_end]), ylim([limits.zoom.y_start limits.zoom.y_end])
 xlabel('Time (s)')
 ax = gca; ax.FontSize = 16; ax.FontName = 'Arial';
 
@@ -500,9 +501,9 @@ fbin34.OuterPosition=[0 0 1 1];
 
 % Bin 180, time series ERP, full trial
 subplot(3,6,1:3);
-plot(t0, ERPs_GA.vis_180,'LineWidth',1,'Color', colors.vis), xlim(limits.fullERP.x), ylim(limits.fullERP.y), title('Phase bin 3');
+plot(time_axis, ERPs_GA.vis_180,'LineWidth',1,'Color', colors.vis), xlim(limits.fullERP.x), ylim(limits.fullERP.y), title('Phase bin 3');
 hold on;
-plot(t0, ERPs_GA.aud_180,'LineWidth',1,'Color', colors.aud), xlim(limits.fullERP.x), ylim(limits.fullERP.y)
+plot(time_axis, ERPs_GA.aud_180,'LineWidth',1,'Color', colors.aud), xlim(limits.fullERP.x), ylim(limits.fullERP.y)
 ylabel('Normalised Amplitude')
 ax = gca; ax.FontSize = 16; ax.FontName = 'Arial';
 fill([limits.zoom.x_start limits.zoom.x_start limits.zoom.x_end limits.zoom.x_end], ...
@@ -511,17 +512,17 @@ fill([limits.zoom.x_start limits.zoom.x_start limits.zoom.x_end limits.zoom.x_en
 
 % Bin 180, time series ERP, zoom-in
 subplot(3,6,7:9);
-plot(t0, ERPs_GA.vis_180,'LineWidth',2,'Color', colors.vis), xlim([limits.zoom.x_start limits.zoom.x_end]), ylim([limits.zoom.y_start limits.zoom.y_end])
+plot(time_axis, ERPs_GA.vis_180,'LineWidth',2,'Color', colors.vis), xlim([limits.zoom.x_start limits.zoom.x_end]), ylim([limits.zoom.y_start limits.zoom.y_end])
 hold on;
-plot(t0, ERPs_GA.aud_180,'LineWidth',2,'Color', colors.aud), xlim([limits.zoom.x_start limits.zoom.x_end]), ylim([limits.zoom.y_start limits.zoom.y_end])
+plot(time_axis, ERPs_GA.aud_180,'LineWidth',2,'Color', colors.aud), xlim([limits.zoom.x_start limits.zoom.x_end]), ylim([limits.zoom.y_start limits.zoom.y_end])
 xlabel('Time (s)')
 ax = gca; ax.FontSize = 16; ax.FontName = 'Arial';
 
 % Bin 270, time series ERP, full trial
 subplot(3,6,4:6);
-plot(t0, ERPs_GA.vis_270,'LineWidth',1,'Color', colors.vis), xlim(limits.fullERP.x), ylim(limits.fullERP.y), title('Phase bin 4');
+plot(time_axis, ERPs_GA.vis_270,'LineWidth',1,'Color', colors.vis), xlim(limits.fullERP.x), ylim(limits.fullERP.y), title('Phase bin 4');
 hold on;
-plot(t0, ERPs_GA.aud_270,'LineWidth',1,'Color', colors.aud), xlim(limits.fullERP.x), ylim(limits.fullERP.y)
+plot(time_axis, ERPs_GA.aud_270,'LineWidth',1,'Color', colors.aud), xlim(limits.fullERP.x), ylim(limits.fullERP.y)
 ax = gca; ax.FontSize = 16; ax.FontName = 'Arial';
 fill([limits.zoom.x_start limits.zoom.x_start limits.zoom.x_end limits.zoom.x_end], ...
     [limits.zoom.y_start limits.zoom.y_end limits.zoom.y_end limits.zoom.y_start], ...
@@ -529,9 +530,9 @@ fill([limits.zoom.x_start limits.zoom.x_start limits.zoom.x_end limits.zoom.x_en
 
 % Bin 270, time series ERP, zoom-in
 subplot(3,6,10:12);
-plot(t0, ERPs_GA.vis_270,'LineWidth',2,'Color', colors.vis), xlim([limits.zoom.x_start limits.zoom.x_end]), ylim([limits.zoom.y_start limits.zoom.y_end])
+plot(time_axis, ERPs_GA.vis_270,'LineWidth',2,'Color', colors.vis), xlim([limits.zoom.x_start limits.zoom.x_end]), ylim([limits.zoom.y_start limits.zoom.y_end])
 hold on;
-plot(t0, ERPs_GA.aud_270,'LineWidth',2,'Color', colors.aud), xlim([limits.zoom.x_start limits.zoom.x_end]), ylim([limits.zoom.y_start limits.zoom.y_end])
+plot(time_axis, ERPs_GA.aud_270,'LineWidth',2,'Color', colors.aud), xlim([limits.zoom.x_start limits.zoom.x_end]), ylim([limits.zoom.y_start limits.zoom.y_end])
 xlabel('Time (s)')
 ax = gca; ax.FontSize = 16; ax.FontName = 'Arial';
 
