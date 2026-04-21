@@ -111,6 +111,7 @@ defaults.groups.group_column = 'group'; % Name of the column in participants.tsv
 % (beta, gamma), oscillations are too fast to be interpretable in a raw time
 % course and the plot adds little diagnostic value.
 defaults.plot_timecourse_max_foi = 12; % Hz
+defaults.plot_bandpass_freqs = [(defaults.foi-1) (defaults.foi+1)]; % narrow filter for time series visualisation only
 
 %% Setup filenames 
 

@@ -46,9 +46,11 @@ else
 end
 
 % Filter data with fieldtrip
-bpRange = defaults.backsort_bandpass_freqs;
-if defaults.foi < defaults.plot_timecourse_max_foi
-  bpRange =  [(defaults.foi-1.5) (defaults.foi+1.5)];
+% Use a dedicated narrow filter for visualisation if defined, otherwise fall back to the analysis filter
+if isfield(defaults, 'plot_bandpass_freqs')
+    bpRange = defaults.plot_bandpass_freqs;
+else
+    bpRange = defaults.backsort_bandpass_freqs;
 end
 % cfg = [];
 % cfg.bpfilter   = 'yes';
