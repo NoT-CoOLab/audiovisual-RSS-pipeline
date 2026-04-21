@@ -16,6 +16,8 @@ if isfield(data_or_elec, 'fsample') % this assumes only a data structure has an 
     input_type = "data";
 elseif isfield(data_or_elec, 'type') % this assumes only an elec structure has a type field
     input_type = "elec";
+else
+    error('Input must be a FieldTrip data or elec structure');
 end
 
 % If any exceptions were flagged at all / for this subject

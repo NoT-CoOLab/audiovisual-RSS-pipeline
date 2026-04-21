@@ -54,6 +54,8 @@ end
 group_lookup = load_group_info(defaults);
 use_groups = ~isempty(group_lookup) && height(group_lookup) > 0;
 
+defaults_subj = defaults; % copy before any subject-specific modifications
+
 %% Loop over all subjects
 
 % To catch any errors
@@ -121,7 +123,6 @@ for s = 1:length(subject_codes)
         phase_diffs_all_trials = [phase_diffs_correct; phase_diffs_incorrect];
         
         % If you have trial reps, collapse repeated presentations to one averaged pair-level observation
-        defaults_subj = defaults;
         if isfield(defaults,'pair_repetitions') && defaults.pair_repetitions
             [source_ROI_aud, source_ROI_vis, defaults_subj] = average_repetitions_by_pair(source_ROI_aud, source_ROI_vis, defaults_subj);
             % Bandpass-filter the source level time series data

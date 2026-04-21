@@ -8,14 +8,15 @@ function source_reconstruct_multimodal(paths, filenames, defaults, exceptions, v
 % Inputs:
 %   paths (struct): Study-specific paths, including .fieldtrip.headmodel, .data.derivative
 %   filenames (struct): Study-specific filenames, including .elec_aligned, .leadfield, .leadfield_scd, .multi.preproc, .multi.source_ROIs
-%   defaults (struct): Default project parameters including .foi, .lcmv_bandpass_freqs, .lay, .vol
+%   defaults (struct): Default project parameters including .foi, .lcmv_bandpass_freqs, .lay, .vol, .plot_timecourse_max_foi, .aud_sources (optional)
 %   exceptions (struct): Study-specific exceptions, including .digitize
 %   voxel_table (table): Output of extract_unimodal_group_peak_voxels()
 %   subjects_to_process (array of str): One string per subject code, for all study subjects (subject_codes) or a subset of subjects to analyse
 %
 % Outputs (saved to disk):
 %    source_ROI* (struct): One struct per ROI; trial-level time series data reconstructed at each identified ROI
-
+%    filters_ROIs (mat): Raw unsigned LCMV spatial filters for each ROI, saved before sign flipping,
+%                       so that sign flipping can be redone without rerunning the beamformer.
 
 %% Create output directories for subject-level plots
 
@@ -43,85 +44,117 @@ for s = 1:length(subjects_to_process)
         subj_code = subjects_to_process{s}; % Get subject code as a char for compatibility with filenames
         paths_subj.derivative.eeg = fullfile(paths.data.derivative, subj_code, 'eeg');
 
-        % Load outputs from source_reconstruct_unimodal()
-        load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.elec_aligned]), 'elec_ft');
-        load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield]), 'leadfield');
-        load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield_scd]), 'leadfield_scd');
+        % Define filters_file path
+        filters_file = fullfile(paths_subj.derivative.eeg, [subj_code filenames.multi.filters_ROIs]);
 
-        % Load preprocessed data for multimodal encoding
-        preproc_data = load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.multi.preproc])); % filenames.multi.preproc must refer to encoding data only!
-        fieldname_data = fieldnames(preproc_data);
-        preproc_data = preproc_data.(fieldname_data{1}); % handle potentially different names of the stored variable
+        if exist(filters_file, 'file')
+            % load previously saved raw filters instead of rerunning beamformer
+            fprintf('Loading saved raw beamformer filters for %s\n', subj_code);
+            load(filters_file, ...
+                'filters_aud_left', 'filters_aud_right', 'filters_vis', ...
+                'source_ROI_aud_left', 'source_ROI_aud_right', 'source_ROI_vis', ...
+                'subset_left', 'subset_right');
 
-        % Exception: remove wrongly digitized electrodes from the data structure, if any
-        [preproc_data, ~] = handle_exception_digitize(exceptions, subj_code, preproc_data);
+            % Still need elec and preproc_data for plotting
+            load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.elec_aligned]), 'elec_ft');
+            load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield]), 'leadfield');
+            load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield_scd]), 'leadfield_scd');
+            preproc_data = load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.multi.preproc]));
+            fieldname_data = fieldnames(preproc_data);
+            preproc_data = preproc_data.(fieldname_data{1});
+            [preproc_data, ~] = handle_exception_digitize(exceptions, subj_code, preproc_data);
+            nr_channels = numel(preproc_data.label);
 
-        % Get (remaining) nr of channels
-        nr_channels = numel(preproc_data.label);
-
-
-        %% Bandpass-filter the data in case of a gamma-band stimulation frequency
-        
-        % If a frequency band is defined, filter the data before beamforming 
-        if isfield(defaults,'lcmv_bandpass_freqs') && (numel(defaults.lcmv_bandpass_freqs) == 2)
-            cfg = [];
-            cfg.bpfilter = 'yes';
-            cfg.bpfreq = defaults.lcmv_bandpass_freqs;
-            cfg.bpfilttype = 'fir';
-            preproc_data_fil = ft_preprocessing(cfg, preproc_data);
         else
-            preproc_data_fil = preproc_data;
-        end
+            % Run beamformer
+            % Load outputs from source_reconstruct_unimodal()
+            load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.elec_aligned]), 'elec_ft');
+            load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield]), 'leadfield');
+            load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.leadfield_scd]), 'leadfield_scd');
 
-        %% Reconstruct data at auditory ROIs
-        % Following the approach by Murzin et al. (2013) - additional bandpass filter and hemisphere separation to reconstruct
-        % time-series data
+            % Load preprocessed data for multimodal encoding
+            preproc_data = load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.multi.preproc])); % filenames.multi.preproc must refer to encoding data only!
+            fieldname_data = fieldnames(preproc_data);
+            preproc_data = preproc_data.(fieldname_data{1}); % handle potentially different names of the stored variable
 
-        % Apply Laplacian transformation to preprocessed multimodal data, with/without bandpass filter
-        cfg = [];
-        cfg.method = 'finite';
-        cfg.elec = ft_convert_units(elec_ft,'mm');
-        scd = ft_scalpcurrentdensity(cfg,preproc_data); % for final output; Warning about uV and mm can be safely ignored (if in doubt, check the preproc data is in uV)
-        scd_fil = ft_scalpcurrentdensity(cfg,preproc_data_fil); % to enhance beamformer
+            % Exception: remove wrongly digitized electrodes from the data structure, if any
+            [preproc_data, ~] = handle_exception_digitize(exceptions, subj_code, preproc_data);
 
-        % Beamformer - left hemisphere
-        if ~isfield(defaults,'aud_sources') || ~strcmp(defaults.aud_sources,'right_only')
-            subset_left = defaults.lay.pos(1:nr_channels,1)<=0;
-            [source_trials_aud_left, filters_aud_left] = beamformer(scd, scd_fil, elec_ft, leadfield_scd, defaults.vol.vol, subset_left);
-            
-            % Get reconstructed multimodal time-series data at the left aud ROI voxel
+            % Get (remaining) nr of channels
+            nr_channels = numel(preproc_data.label);
+
+
+            %% Bandpass-filter the data in case of a gamma-band stimulation frequency
+
+            % If a frequency band is defined, filter the data before beamforming
+            if isfield(defaults,'lcmv_bandpass_freqs') && (numel(defaults.lcmv_bandpass_freqs) == 2)
+                cfg = [];
+                cfg.bpfilter = 'yes';
+                cfg.bpfreq = defaults.lcmv_bandpass_freqs;
+                cfg.bpfilttype = 'fir';
+                preproc_data_fil = ft_preprocessing(cfg, preproc_data);
+            else
+                preproc_data_fil = preproc_data;
+            end
+
+            %% Reconstruct data at auditory ROIs
+            % Following the approach by Murzin et al. (2013) - additional bandpass filter and hemisphere separation to reconstruct
+            % time-series data
+
+            % Apply Laplacian transformation to preprocessed multimodal data, with/without bandpass filter
             cfg = [];
-            cfg.channel = sum(leadfield_scd.inside(1:voxel_table.Voxel_Left));
-            source_ROI_aud_left = ft_selectdata(cfg, source_trials_aud_left);
-        else
-            source_ROI_aud_left = []; % placeholder so save() doesn't error
-            fprintf('Skipping left auditory source (defaults.aud_sources = right_only)\n');
-        end
+            cfg.method = 'finite';
+            cfg.elec = ft_convert_units(elec_ft,'mm');
+            scd = ft_scalpcurrentdensity(cfg,preproc_data); % for final output; Warning about uV and mm can be safely ignored (if in doubt, check the preproc data is in uV)
+            scd_fil = ft_scalpcurrentdensity(cfg,preproc_data_fil); % to enhance beamformer
 
-        % Beamformer - right hemisphere
-        if ~isfield(defaults,'aud_sources') || ~strcmp(defaults.aud_sources,'left_only')
-            subset_right = defaults.lay.pos(1:nr_channels,1)>=0;
-            [source_trials_aud_right, filters_aud_right] = beamformer(scd, scd_fil, elec_ft, leadfield_scd, defaults.vol.vol, subset_right);
-            
-            % Get reconstructed multimodal time-series data at the right aud ROI voxel
+            % Beamformer - left hemisphere
+            if ~isfield(defaults,'aud_sources') || ~strcmp(defaults.aud_sources,'right_only')
+                subset_left = defaults.lay.pos(1:nr_channels,1)<=0;
+                [source_trials_aud_left, filters_aud_left] = beamformer(scd, scd_fil, elec_ft, leadfield_scd, defaults.vol.vol, subset_left);
+
+                % Get reconstructed multimodal time-series data at the left aud ROI voxel
+                cfg = [];
+                cfg.channel = sum(leadfield_scd.inside(1:voxel_table.Voxel_Left));
+                source_ROI_aud_left = ft_selectdata(cfg, source_trials_aud_left);
+            else
+                source_ROI_aud_left = []; % placeholder so save() doesn't error
+                fprintf('Skipping left auditory source (defaults.aud_sources = right_only)\n');
+            end
+
+            % Beamformer - right hemisphere
+            if ~isfield(defaults,'aud_sources') || ~strcmp(defaults.aud_sources,'left_only')
+                subset_right = defaults.lay.pos(1:nr_channels,1)>=0;
+                [source_trials_aud_right, filters_aud_right] = beamformer(scd, scd_fil, elec_ft, leadfield_scd, defaults.vol.vol, subset_right);
+
+                % Get reconstructed multimodal time-series data at the right aud ROI voxel
+                cfg = [];
+                cfg.channel = sum(leadfield_scd.inside(1:voxel_table.Voxel_Right));
+                source_ROI_aud_right = ft_selectdata(cfg, source_trials_aud_right);
+            else
+                source_ROI_aud_right = []; % placeholder
+                fprintf('Skipping right auditory source (defaults.aud_sources = left_only)\n');
+            end
+
+            %% Reconstruct data at visual ROI
+
+            % Beamformer - both hemispheres together
+            [source_trials_vis, filters_vis] = beamformer(preproc_data, preproc_data_fil, elec_ft, leadfield, defaults.vol.vol, []);
+
+            % Get reconstructed multimodal time-series data at the visual ROI voxel
             cfg = [];
-            cfg.channel = sum(leadfield_scd.inside(1:voxel_table.Voxel_Right));
-            source_ROI_aud_right = ft_selectdata(cfg, source_trials_aud_right);
-        else
-            source_ROI_aud_right = []; % placeholder
-            fprintf('Skipping right auditory source (defaults.aud_sources = left_only)\n');
+            cfg.channel = sum(leadfield.inside(1:voxel_table.Voxel_Visual));
+            source_ROI_vis = ft_selectdata(cfg, source_trials_vis); % previously identified group level peak voxel (aud right)
+
+            % Save LCMV filters and source ROIs before sign flipping
+            % This is done to ensure reproducibility because the LCMV beamformer spatial filters
+            % have an arbitrary sign that can differ across runs, even on the same machine
+            save(filters_file, ...
+                'filters_aud_left', 'filters_aud_right', 'filters_vis', ...
+                'source_ROI_aud_left', 'source_ROI_aud_right', 'source_ROI_vis', ...
+                'subset_left', 'subset_right');
+            fprintf('Saved raw beamformer filters for %s\n', subj_code);
         end
-
-        %% Reconstruct data at visual ROI
-
-        % Beamformer - both hemispheres together
-        [source_trials_vis, filters_vis] = beamformer(preproc_data, preproc_data_fil, elec_ft, leadfield, defaults.vol.vol, []);
-    
-        % Get reconstructed multimodal time-series data at the visual ROI voxel
-        cfg = [];
-        cfg.channel = sum(leadfield.inside(1:voxel_table.Voxel_Visual)); 
-        source_ROI_vis = ft_selectdata(cfg, source_trials_vis); % previously identified group level peak voxel (aud right)
-
 
         %% Plot the spatial filters
 
@@ -331,7 +364,7 @@ for s = 1:length(subjects_to_process)
                     0, 'after realign', ax4);
             end
 
-        else % non-theta
+        else % if higher frequencies we are not plotting the time course
 
             f = figure('Name','Filters AFTER flip');
             f.Position = [200 300 1500 700];

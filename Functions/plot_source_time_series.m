@@ -23,8 +23,12 @@ if isempty(stateTxt), stateTxt = ''; end
 if isnumeric(subj_code), s = sprintf('%02d',subj_code); else, s = char(subj_code); end
 hasVis = ~isempty(source_ROI_vis);
 
+% define phaseLabel 
+if isnumeric(phaseVal), phaseLabel = sprintf('phase %g', phaseVal); else phaseLabel = phaseVal; end % use the string as-is in the title
+
 unimodal = ischar(phaseVal) || isstring(phaseVal);
 unimodal = unimodal && strcmpi(string(phaseVal), "unimodal");
+
 % -------- select trials by phase (fallback to ALL with a warning) --------
 if unimodal
     sel_alg = true(1, numel(source_ROI_aud_left.trial));
@@ -41,13 +45,10 @@ else
     if hasVis, sel_vis = select_by_phase(source_ROI_vis, phaseVal, phaseField); end
 end
 
-if isnumeric(phaseVal), phaseLabel = sprintf('phase %g', phaseVal); else phaseLabel = phaseVal; end % use the string as-is in the title
-
-
 % Filter data with fieldtrip
 bpRange = defaults.backsort_bandpass_freqs;
-if defaults.foi < 8
-  bpRange =  [(defaults.foi-1) (defaults.foi+1)];
+if defaults.foi < defaults.plot_timecourse_max_foi
+  bpRange =  [(defaults.foi-1.5) (defaults.foi+1.5)];
 end
 % cfg = [];
 % cfg.bpfilter   = 'yes';
@@ -153,26 +154,35 @@ end
 end
 
 % ================= helpers =================
-function sel = select_by_phase(src, phaseVal, phaseField)
-% Return logical vector for trials with given phase.
-nT = numel(src.trial);
-sel = true(1,nT);  % fallback = all
+function sel = select_by_phase(src, phaseVal, phaseField, phaseLabel)
+% Return a logical vector selecting trials with a given phase value
+%
+% The function tries to identify the phase column in trialinfo, which can be stored
+% in several formats depending on the pipeline. If no matching trials are found, it falls back
+% to selecting all trials with a warning.
+%
+% Inputs:
+%   src        : FieldTrip data struct with .trial and .trialinfo fields
+%   phaseVal   : numeric phase value to match (e.g., 0, 90, 180, 270)
+%   phaseField : column index (if trialinfo is numeric) or field name (if struct/table)
+%                to look up the phase value. Can be empty if the field name should be
+%                auto-detected from common candidates.
+%   phaseLabel : label for phaseVal
+%
+% Outputs:
+%   sel        : 1 x nTrials logical vector, true for trials matching phaseVal
+%
+nT  = numel(src.trial);
+sel = true(1, nT);
 if ~isfield(src,'trialinfo') || isempty(src.trialinfo), return; end
 ti = src.trialinfo;
 
 % Decide which field/column to use if not provided
-fld = '';
-if nargin >= 3 && ~isempty(phaseField)
-    if isstring(phaseField) || ischar(phaseField)
-        fld = char(phaseField);
-    end
-end
-
+fld  = '';
 cand = {'phase','phase_offset','phaseOffset','phaseDiff'};
+vals = [];
 
-vals = []; 
-
-% Expect cell array of structs (as in your pipeline)
+% Expect cell array of structs (one struct per trial)
 if iscell(ti) && ~isempty(ti) && isstruct(ti{1})
     if isempty(fld)
         for k = 1:numel(cand)
@@ -186,22 +196,20 @@ if iscell(ti) && ~isempty(ti) && isstruct(ti{1})
         catch
         end
     end
-
-% if it is a numeric matrix (phaseField = column index)
+% If trialinfo is a numeric matrix (trials x columns or columns x trials)
+% phaseField must be a column index in this case
 elseif isnumeric(ti) && ~isvector(ti)
     if nargin >= 3 && ~isempty(phaseField) && isnumeric(phaseField) && isscalar(phaseField)
         col = phaseField;
         if size(ti,1) == nT && col <= size(ti,2)
-            vals = ti(:,col)';          % rows = trials
+            vals = ti(:,col)';
         elseif size(ti,2) == nT && col <= size(ti,1)
-            vals = ti(col,:);           % cols = trials
+            vals = ti(col,:);
         end
     end
-
 % if it is a vector
 elseif isnumeric(ti) && isvector(ti)
     vals = ti(:)';
-
 % if it is a table
 elseif istable(ti)
     if isempty(fld)
@@ -215,14 +223,15 @@ elseif istable(ti)
     end
 end
 
+% Match trials to the requested phase value
 if ~isempty(vals)
     m = min(numel(vals), nT);
-    sel = true(1,nT);
+    sel = true(1, nT);
     sel(1:m) = (vals(1:m) == phaseVal);
-
+    % If no trials match, fall back to all trials with a warning
     if ~any(sel)
-        warning('No trials match phase=%s; using ALL trials.', phaseLabel);
-        sel = true(1,nT);
+        warning('No trials match %s; using ALL trials.', phaseLabel);
+        sel = true(1, nT);
     end
 end
 end
