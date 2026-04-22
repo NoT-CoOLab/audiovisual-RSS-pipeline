@@ -18,6 +18,15 @@ beh_col   = defaults.beh_trialinfo;
 ti = source_aud.trialinfo;
 pair_ids = unique(ti(:,pair_col));
 
+subj_id = ti(1,2);
+
+% Flag if fewer than 32 pairs survived
+if numel(pair_ids) < 32
+
+    warning('Subject %d has only %d surviving pairs found after collapsing repetitions (< 32)', ...
+        subj_id, numel(pair_ids));
+end
+
 % initialize outputs from templates
 source_aud_avg = source_aud;
 source_vis_avg = source_vis;
@@ -30,6 +39,7 @@ source_vis_avg.time = {};
 new_trialinfo = [];
 
 for k = 1:numel(pair_ids)
+
     this_pair = pair_ids(k);
     idx = find(ti(:,pair_col) == this_pair);
 
@@ -92,4 +102,14 @@ defaults.beh_trialinfo   = 5;
 
 source_aud_avg.trialinfo = new_trialinfo;
 source_vis_avg.trialinfo = new_trialinfo;
+
+% Remove sampleinfo as it is no longer valid after averaging across repetitions
+% (prevents FieldTrip from propagating inconsistent sample indices and triggering warnings)
+if isfield(source_aud_avg, 'sampleinfo')
+    source_aud_avg = rmfield(source_aud_avg, 'sampleinfo');
+end
+if isfield(source_vis_avg, 'sampleinfo')
+    source_vis_avg = rmfield(source_vis_avg, 'sampleinfo');
+end
+
 end

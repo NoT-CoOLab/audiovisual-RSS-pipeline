@@ -54,8 +54,6 @@ end
 group_lookup = load_group_info(defaults);
 use_groups = ~isempty(group_lookup) && height(group_lookup) > 0;
 
-defaults_subj = defaults; % copy before any subject-specific modifications
-
 %% Loop over all subjects
 
 % To catch any errors
@@ -71,7 +69,7 @@ for s = 1:length(subject_codes)
         subj_code = subject_codes{s}; 
         paths_subj.derivative.eeg = fullfile(paths.data.derivative, subj_code, 'eeg');
         load(fullfile(paths_subj.derivative.eeg, [subj_code filenames.multi.source_ROIs]), 'source_ROI_aud_left','source_ROI_aud_right', 'source_ROI_vis');
-
+        
         if use_groups
             subj_group = get_subject_group(subj_code, group_lookup);
 
@@ -123,6 +121,7 @@ for s = 1:length(subject_codes)
         phase_diffs_all_trials = [phase_diffs_correct; phase_diffs_incorrect];
         
         % If you have trial reps, collapse repeated presentations to one averaged pair-level observation
+        defaults_subj = defaults; % copy before any subject-specific modifications
         if isfield(defaults,'pair_repetitions') && defaults.pair_repetitions
             [source_ROI_aud, source_ROI_vis, defaults_subj] = average_repetitions_by_pair(source_ROI_aud, source_ROI_vis, defaults_subj);
             % Bandpass-filter the source level time series data
@@ -341,7 +340,6 @@ for s = 1:length(subject_codes)
         source_aud_filt = ft_selectdata(cfg, source_aud_filt);
         source_vis_filt = ft_selectdata(cfg, source_vis_filt);
         
-        ERP_source = struct();
         % Bin 0
         [ERP_source.aud_0{s,1}, ERP_source.vis_0{s,1}] = compute_ERP_source_bin(phase_diffs_all_trials_sorted, idx1, source_aud_filt, source_vis_filt, defaults_subj);
         % Bin 90

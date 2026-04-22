@@ -41,18 +41,22 @@ aud_unwrapped = cell(1, nr_of_trials);
 vis_unwrapped = cell(1, nr_of_trials);
 phase_diffs = cell(1, nr_of_trials);
 
-% Select trial timepoints of interest: 1.5 - 3.5 because the data start at -1 
-sample_freq = source_vis_angle.fsample;
-t0 = floor(sample_freq*1.5)+1; % from...
-t1 = floor(sample_freq*3.5)+1; % ...to 
+% Select trial timepoints of interest 
+time_vec = source_vis_angle_subset.time{1};
+t0 = find(time_vec >= defaults.backsort_time_window(1), 1, 'first'); % from...
+t1 = find(time_vec >= defaults.backsort_time_window(2), 1, 'first'); % ...to 
+
+fprintf('Trial time axis: %.2f to %.2f s\n', time_vec(1), time_vec(end));
+fprintf('t0 = %d → from... %.4f s\n', t0, time_vec(t0));
+fprintf('t1 = %d → to... %.4f s\n', t1, time_vec(t1));
 
 for t = 1:nr_of_trials
     % Unwrap phase angles - necessary to compute the mean phase angles per trial
     aud_unwrapped{1,t} = unwrap(aud_angles{1,t});
     vis_unwrapped{1,t} = unwrap(vis_angles{1,t});
     
-    % Calculate phase difference of the visual minus auditory source (unwrapped angles) at each trial timepoint between 0.5 and
-    % 2.5 s post stimulus onset, in radians (needed for circ_r)
+    % Calculate phase difference of the visual minus auditory source (unwrapped angles) at each trial timepoint between 
+    % defaults.backsort_time_window(1) and defaults.backsort_time_window(2) s post stimulus onset, in radians (needed for circ_r)
     phase_diffs{1,t} = vis_unwrapped{1,t}(t0:t1) - aud_unwrapped{1,t}(t0:t1); 
 end
 
@@ -71,7 +75,7 @@ if isfield(defaults, 'pair_repetitions') && defaults.pair_repetitions
         all_timepoints = horzcat(phase_diffs{idx'});
 
         % Average to one phase difference value per trial
-        mean_phase_diffs(t,1) = circ_mean(all_timepoints,[],2); % mean direction of the time points over 0.5 and 2.5 s
+        mean_phase_diffs(t,1) = circ_mean(all_timepoints,[],2); % mean direction of the time points over t1 and t0 s
         mean_phase_diffs(t,1) = mod(mean_phase_diffs(t,1)+pi, 2*pi)-pi; % mod -pi to pi
 
         % Circular concentration and Rayleigh p-value per trial
@@ -87,12 +91,12 @@ else
 
     for t = 1:nr_of_trials
         % Average to one phase difference value per trial
-        mean_phase_diffs(t,1) = circ_mean(phase_diffs{1,t},[],2); % mean direction of the time points over 0.5 and 2.5 s
+        mean_phase_diffs(t,1) = circ_mean(phase_diffs{1,t},[],2); % mean direction of the time points over the selected window
         mean_phase_diffs(t,1) = mod(mean_phase_diffs(t,1)+pi, 2*pi)-pi; % mod -pi to pi
 
         % Circular concentration and Rayleigh p-value per trial
-        circular_r(t,1) = mean(circ_r(phase_diffs{1,t})); % mean resultant vector length for circular data
-        rayleigh_p(t,1) = circ_rtest(phase_diffs{1,t}); % Rayleigh test for non-uniformity of circular data - H0: the population is uniformly distributed around the circle
+        circular_r(t,1) = mean(circ_r(phase_diffs{1,t}')); % mean resultant vector length for circular data
+        rayleigh_p(t,1) = circ_rtest(phase_diffs{1,t}'); % Rayleigh test for non-uniformity of circular data - H0: the population is uniformly distributed around the circle
     end
 end
 
