@@ -558,8 +558,6 @@ counts = all_subj_bin_counts(valid_rows, :);
 % X positions for bins
 x = 1:4;
 
-figure('Name','Bin counts per subject'); hold on;
-
 if ~use_groups
     % Light grey subject traces with transparency
     for r = 1:size(counts,1)
@@ -650,9 +648,6 @@ data = all_subj_accuracy(:,1:2); % raw recall accuracy for selected phase pair. 
 valid_rows = all(~isnan(data), 2);
 data = data(valid_rows, :);
 nSubj = size(data,1);
-
-figure('Name','SubjectwiseRecall');
-hold on;
 
 if ~use_groups
     % --- plot each subject's line ---
