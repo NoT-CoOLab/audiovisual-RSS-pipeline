@@ -81,6 +81,7 @@ defaults.toi_steps_pow_itpc = -2:0.05:4; % min time : steps : max time to comput
 defaults.trial_buffered = [-2 4]; % timeband in s including the full trial and pre-trial + post-trial buffers without stimulation
 defaults.lcmv_bandpass_freqs = [(defaults.foi -17.5) (defaults.foi +17.5)]; % lower and upper frequency limits for the bandpass filter to apply before the LCMV beamformer for multimodal data
 defaults.backsort_bandpass_freqs = [(defaults.foi-2.5) (defaults.foi+2.5)]; % lower and upper frequency limits for the bandpass filter to apply before conversion of source-level multimodal data to Hilbert angles
+defaults.backsort_time_window = [0.5 2.5]; % time window for phase difference estimation (s post stimulus onset)
 defaults.baseline = [-1.75 -0.25]; % timeband for baseline correction 
 
 % Define processing options
