@@ -38,7 +38,7 @@ The .mat files containing unimodal or multimodal data should contain one variabl
 A specific requirement of the present pipeline beyond the Fieldtrip struct fields is a field called "trialinfo". This is a cell with one struct per trial:
 	- The trial struct for the unimodal data contains the fields "condition" (numeric; assign one number per unimodal condition) and "trialnum" (numeric). 
 	- The trial struct for the multimodal data contains the fields "trialnum" (numeric), "phase" (numeric: 0/90/180/270), "sme" (boolean; stands for "subsequent memory effect"; whether a video-sound association was later correctly, 1, or incorrectly, 0, recalled).
-Demo files from the experiment by Hainke, Neumaier et al. (2026) are included in this repository.
+For reference, the open-access data from Hainke, Neumaier et al. (in prep) will be linked to here shortly.
 
 # Core scripts
 
