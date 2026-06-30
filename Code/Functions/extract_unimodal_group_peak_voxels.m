@@ -77,6 +77,7 @@ GA_source_power_aud = ft_freqgrandaverage(cfg,group_power_source_aud{:});
 figure('Name','Unimodal Visual Power Group MRI','NumberTitle','off');
 plot_peak_voxel(data_for_mri_plot_power_vis, defaults);
 saveas(gcf, fullfile(paths.outputs.uni, 'vis', 'uni-vis_power_group-mri.jpg')); 
+exportgraphics(gcf,fullfile(paths.outputs.uni, 'vis', 'uni-vis_power_group-mri.tiff'),'Resolution',300)
 
 % Plot: Group peak voxel, unimodal visual
 figure('Name','Unimodal Visual Power Group Peak Voxel','NumberTitle','off');
@@ -87,6 +88,7 @@ saveas(gcf, fullfile(paths.outputs.uni, 'vis', 'uni-vis_group-peak-voxel.jpg'));
 figure('Name','Unimodal Auditory Power Group MRI','NumberTitle','off');
 plot_peak_voxel(data_for_mri_plot_power_aud, defaults);
 saveas(gcf, fullfile(paths.outputs.uni, 'aud', 'uni-aud_power_group-mri.jpg')); 
+exportgraphics(gcf,fullfile(paths.outputs.uni, 'aud', 'uni-aud_power_group-mri.tiff'),'Resolution',300)
 
 % Plot: Group peak voxel, auditory left hemisphere
 data_for_voxel_plot_power_aud_left = data_for_voxel_plot_power_aud;

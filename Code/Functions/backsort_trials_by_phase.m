@@ -444,10 +444,10 @@ fbin12.OuterPosition=[0 0 1 1];
 
 % Bin 0, time series ERP, full trial
 subplot(3,6,1:3);
-plot(time_axis, ERPs_GA.vis_0,'LineWidth',1,'Color', colors.vis), xlim(limits.fullERP.x), ylim(limits.fullERP.y), title('Phase bin 1');
+plot(time_axis, ERPs_GA.vis_0,'LineWidth',1,'Color', colors.vis), xlim(limits.fullERP.x), ylim(limits.fullERP.y), title('Phase bin 0º');
 hold on;
 plot(time_axis, ERPs_GA.aud_0,'LineWidth',1,'Color', colors.aud), xlim(limits.fullERP.x), ylim(limits.fullERP.y)
-ylabel('Normalised Amplitude')
+ylabel('Normalised Amplitude');
 ax = gca; ax.FontSize = 16; ax.FontName = 'Arial';
 fill([limits.zoom.x_start limits.zoom.x_start limits.zoom.x_end limits.zoom.x_end], ...
     [limits.zoom.y_start limits.zoom.y_end limits.zoom.y_end limits.zoom.y_start], ...
@@ -463,7 +463,7 @@ ax = gca; ax.FontSize = 16; ax.FontName = 'Arial';
 
 % Bin 90, time series ERP, full trial
 subplot(3,6,4:6);
-plot(time_axis, ERPs_GA.vis_90,'LineWidth',1,'Color', colors.vis), xlim(limits.fullERP.x), ylim(limits.fullERP.y), title('Phase bin 2');
+plot(time_axis, ERPs_GA.vis_90,'LineWidth',1,'Color', colors.vis), xlim(limits.fullERP.x), ylim(limits.fullERP.y), title('Phase bin 90º');
 hold on;
 plot(time_axis, ERPs_GA.aud_90,'LineWidth',1,'Color', colors.aud), xlim(limits.fullERP.x), ylim(limits.fullERP.y)
 ax = gca; ax.FontSize = 16; ax.FontName = 'Arial';
@@ -490,6 +490,7 @@ ax = gca; ax.FontSize = 16; ax.FontName = 'Arial';
 
 % Save
 saveas(gcf, fullfile(paths.outputs.multi_results, ['phase-distribution-bins12' fileExtFull '.jpg']));
+exportgraphics(gcf, fullfile(paths.outputs.multi_results, ['phase-distribution-bins12' fileExtFull '.tiff']),'Resolution',300)
 
 
 %% PLOT 180 and 270
@@ -501,7 +502,7 @@ fbin34.OuterPosition=[0 0 1 1];
 
 % Bin 180, time series ERP, full trial
 subplot(3,6,1:3);
-plot(time_axis, ERPs_GA.vis_180,'LineWidth',1,'Color', colors.vis), xlim(limits.fullERP.x), ylim(limits.fullERP.y), title('Phase bin 3');
+plot(time_axis, ERPs_GA.vis_180,'LineWidth',1,'Color', colors.vis), xlim(limits.fullERP.x), ylim(limits.fullERP.y), title('Phase bin 180º');
 hold on;
 plot(time_axis, ERPs_GA.aud_180,'LineWidth',1,'Color', colors.aud), xlim(limits.fullERP.x), ylim(limits.fullERP.y)
 ylabel('Normalised Amplitude')
@@ -520,7 +521,7 @@ ax = gca; ax.FontSize = 16; ax.FontName = 'Arial';
 
 % Bin 270, time series ERP, full trial
 subplot(3,6,4:6);
-plot(time_axis, ERPs_GA.vis_270,'LineWidth',1,'Color', colors.vis), xlim(limits.fullERP.x), ylim(limits.fullERP.y), title('Phase bin 4');
+plot(time_axis, ERPs_GA.vis_270,'LineWidth',1,'Color', colors.vis), xlim(limits.fullERP.x), ylim(limits.fullERP.y), title('Phase bin 270º');
 hold on;
 plot(time_axis, ERPs_GA.aud_270,'LineWidth',1,'Color', colors.aud), xlim(limits.fullERP.x), ylim(limits.fullERP.y)
 ax = gca; ax.FontSize = 16; ax.FontName = 'Arial';
@@ -547,6 +548,7 @@ ax = gca; ax.FontSize = 16; ax.FontName = 'Arial';
 
 % Save
 saveas(gcf, fullfile(paths.outputs.multi_results, ['phase-distribution-bins34' fileExtFull '.jpg']));
+exportgraphics(gcf, fullfile(paths.outputs.multi_results, ['phase-distribution-bins34' fileExtFull '.tiff']),'Resolution',300)
 
 
 %% Plot: per-subject counts per bin (0°, 90°, 180°, 270°)
@@ -558,6 +560,8 @@ counts = all_subj_bin_counts(valid_rows, :);
 % X positions for bins
 x = 1:4;
 
+figure('Name','Bin counts per subject by group');
+
 if ~use_groups
     % Light grey subject traces with transparency
     for r = 1:size(counts,1)
@@ -567,28 +571,29 @@ if ~use_groups
             p = plot(x, counts(r,:), '-', 'LineWidth', 1, 'Color', [0.7 0.7 0.7]);
             p.Color(4) = 0.25;
         end
+        hold on;
     end
 
     % Mean and SEM (NaN-robust)
     mean_counts = mean(counts, 1, 'omitnan');
     sem_counts  = std(counts, 0, 1, 'omitnan') ./ sqrt(sum(~isnan(counts), 1));
 
-    % --- SEM error bars (same red, no caps)
+    % --- SEM error bars (no caps)
     errorbar(x, mean_counts, sem_counts, 'LineStyle','none', ...
-        'LineWidth', 1.8, 'Color', [0.85 0.1 0.1], 'CapSize', 0);
+        'LineWidth', 1.8, 'Color', [0 0 0], 'CapSize', 0);
 
-    % Mean line in red (on top)
+    % Mean line (on top)
     plot(x, mean_counts, '-o', 'LineWidth', 2.5, ...
-        'Color', [0.85 0.1 0.1], 'MarkerFaceColor', [0.85 0.1 0.1]);
+        'Color', [0 0 0], 'MarkerFaceColor', [0 0 0]);
 
     % Aesthetics
     xlim([0.8 4.2]);
     ylim([min(min(all_subj_bin_counts))-1 max(max(all_subj_bin_counts))+1]);
     xticks(1:4);
     xticklabels({'0°','90°','180°','270°'});
-    xlabel('Phase bin');
-    ylabel('Number of trials kept');
-    title('Trials per phase bin (per subject traces + mean ± SEM)');
+    xlabel('Realigned phase bin');
+    ylabel('Number of trials kept per phase bin');
+%     title('Trials per phase bin (per subject traces + mean ± SEM)');
     set(gca, 'FontSize', 14, 'FontName', 'Arial');
     box off; grid off;
 else
@@ -597,8 +602,6 @@ else
     unique_groups = unique(plot_groups);
     unique_groups = unique_groups(~ismissing(unique_groups));
     nGroups = numel(unique_groups);
-
-    figure('Name','Bin counts per subject by group');
 
     for g = 1:nGroups
         subplot(1, nGroups, g); hold on;
@@ -640,6 +643,7 @@ end
 
 % Store
 saveas(gcf, fullfile(paths.outputs.multi_results, ['trials-per-bin' fileExtFull '.jpg']));
+exportgraphics(gcf, fullfile(paths.outputs.multi_results, ['trials-per-bin' fileExtFull '.tiff']),'Resolution',300)
 
 
 %% Plot: subject-wise recall accuracy 
@@ -656,6 +660,7 @@ if ~use_groups
             'Color', [0.75 0.75 0.75], ...
             'MarkerFaceColor', [0.75 0.75 0.75], ...
             'LineWidth', 1);
+        hold on;
     end
 
     % --- overlay mean ± SEM ---
@@ -663,8 +668,8 @@ if ~use_groups
     steVals  = std(data, 'omitnan') ./ sqrt(nSubj);
 
     errorbar(1:2, meanVals, steVals, '-o', ...
-        'Color', [0.8 0.4 0], ...
-        'MarkerFaceColor', [0.8 0.4 0], ...
+        'Color', [0 0 0], ...
+        'MarkerFaceColor', [0 0 0], ...
         'LineWidth', 2.5);
 
     % --- aesthetics ---
@@ -721,5 +726,7 @@ end
 
 % Store
 saveas(gcf, fullfile(paths.outputs.multi_results, ['realigned-trial-accuracy-' defaults_subj.phase_condition fileExtFull '.jpg']));
+exportgraphics(gcf, fullfile(paths.outputs.multi_results, ['realigned-trial-accuracy-' defaults_subj.phase_condition fileExtFull '.tiff']),'Resolution',300)
+
 
 end

@@ -18,6 +18,8 @@ cfg.maskparameter = char(output_type);
 cfg.opacitylim    = 'zeromax';
 cfg.atlas = defaults.atlas;
 cfg.atlas.coordsys = 'mni';
+cfg.crosshair     = 'no';
+cfg.axis          = 'off';
 
 ft_sourceplot(cfg, source_data);
 
