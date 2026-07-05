@@ -14,7 +14,10 @@ This pipeline deliberately does not contain the EEG preprocessing and statistics
 However, upon publication of the respective papers, we will point the user to two open-source repositories that use this pipeline, as the preprocessing and statistics scripts published there may serve as an example.
 
 # Pipeline overview
-![Pipeline overview](pipeline_diagram.jpg)
+[Supplement-Headmodel.tiff](https://github.com/user-attachments/files/29676720/Supplement-Headmodel.tiff)
+[Supplement-Unimodal.tiff](https://github.com/user-attachments/files/29676722/Supplement-Unimodal.tiff)
+[Supplement-Multimodal.tiff](https://github.com/user-attachments/files/29676724/Supplement-Multimodal.tiff)
+Credits: Danying Wang & Viktor Neumaier 
 
 # Prerequisites
 - The pipeline requires **MATLAB** with the following toolboxes installed:
