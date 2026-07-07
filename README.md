@@ -1,6 +1,6 @@
 # audiovisual-RSS-pipeline
 A pipeline based on MATLAB Fieldtrip to analyse EEG and memory accuracy data collected during audiovisual Rhythmic Sensory Stimulation.
-It is based on work by Danying Wang et al. (Current Biology, 2023), extended by Laura Hainke, Eleonora Marcantoni, and Viktor Neumaier, under the supervision of Simon Hanslmayr.
+It is based on work by Danying Wang et al. (Current Biology, 2023), extended by Laura Hainke, Eleonora Marcantoni, and Viktor Neumaier, reviewed by Danying Wang and supervised by Simon Hanslmayr.
 
 The pipeline is used to process EEG and memory accuracy data acquired during audiovisual stimulation, after these data have been preprocessed (cleaned). 
 The pipeline contains the following steps: 
@@ -11,7 +11,7 @@ The pipeline contains the following steps:
 The resulting derivative EEG and behavioural data can be used for statistical analyses.
 
 This pipeline deliberately does not contain the EEG preprocessing and statistics scripts, as every lab tends to have its own preprocessing pipeline, and statistical analyses vary by experiment design.
-However, upon publication of the respective papers, we will point the user to two open-source repositories that use this pipeline, as the preprocessing and statistics scripts published there may serve as an example.
+We point the user to the following repository: https://github.com/laura-hainke/Hainke-Neumaier-et-al-2026 The preprocessing and statistics scripts published there may serve as an example.
 
 # Prerequisites
 - The pipeline requires **MATLAB** with the following toolboxes installed:
@@ -62,13 +62,13 @@ After computing the spatial filters, the user inspects filter topoplots and sour
 Estimates the true audiovisual phase difference at the frequency of interest for each trial by bandpass-filtering the source time series and computing the Hilbert phase angle within a defined time window. 
 Trials are reassigned into four phase bins (0°, 90°, 180°, 270°). Group-level ERPs, phase distributions, and accuracy trends are plotted, and permutation tests estimate the variability of accuracy across bins.
 
-Steps 1, 3, and 4 require interactive user input (e.g., electrode alignment, peak voxel confirmation, sign flipping). Step 2 and 5 can run unattended in the background.
+Steps 1, 3, and 4 require interactive user input (e.g., electrode alignment, peak voxel confirmation, sign flipping). Standard Operating Procedures (SOPs) are included. Step 2 and 5 can run unattended in the background.
 
 # Pipeline overview
 [Supplement-Headmodel.tiff](Supplement-Headmodel.tiff)
 [Supplement-Unimodal.tiff](Supplement-Unimodal.tiff)
 [Supplement-Multimodal.tiff](Supplement-Multimodal.tiff)
-Credits: Danying Wang & Viktor Neumaier 
+Credits: Danying Wang, Viktor Neumaier, Laura Hainke
 
 # Further development
 By reworking the analysis code used in Wang et al. (2023), we intended to improve the readability and generalizability of the pipeline to other similar experiments. Nevertheless, there are several features we would like to implement in the future. 
